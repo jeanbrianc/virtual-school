@@ -40,7 +40,7 @@ jobs:
 
   reading-nook-browser:
     # Synthetic fixtures only. No family data, deployment credentials or secrets.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
