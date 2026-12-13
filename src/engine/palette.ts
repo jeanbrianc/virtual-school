@@ -34,7 +34,7 @@ export const PALETTE = {
 
 /** World layout (meters). North is −Z; the camera looks north by default. */
 export const LAYOUT = {
-  hall: { minX: -14, maxX: 14, minZ: -10, maxZ: 10, height: 4.6, wall: 0.3 },
+  hall: { minX: -14, maxX: 14, minZ: -10, maxZ: 21, height: 4.6, wall: 0.3 },
   spawn: { x: 0, z: 7.4 },
   library: { minX: -14, maxX: -5 },
   science: { minX: 5, maxX: 14, maxZ: 0 },

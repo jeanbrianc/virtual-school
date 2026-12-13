@@ -17,6 +17,7 @@ const types = {
   '.woff2': 'font/woff2',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.wasm': 'application/wasm',
   '.glb': 'model/gltf-binary',
   '.map': 'application/json',
   '.txt': 'text/plain; charset=utf-8',
@@ -35,12 +36,15 @@ createServer((req, res) => {
     return;
   }
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(dir, 'index.html');
+  const allowCamera = existsSync(join(dir, 'language-vision', 'hand_landmarker.task'));
   res.writeHead(200, {
     'Content-Type': types[extname(file)] ?? 'application/octet-stream',
     // Local-first privacy posture: no third-party scripts, styles or images. The only
     // connections allowed besides this server are the ones a parent turns on in
     // Settings: the local AI helper (127.0.0.1) or their own https endpoint.
+    'Permissions-Policy': allowCamera ? 'camera=(self)' : 'camera=()',
     'Content-Security-Policy':
+      (allowCamera ? "script-src 'self' 'wasm-unsafe-eval'; " : '') +
       "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' http://127.0.0.1:* http://localhost:* https:; font-src 'self' data:",
   });
   createReadStream(file).pipe(res);

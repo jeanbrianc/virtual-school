@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { createRng } from '../../domain/util/random';
 import { box, contactShadow, cyl, group, mat, rbox, sphere, torus } from '../render/kit';
 import { canvasTexture, chalkboardTexture, kidArtTexture, posterTexture, rugTexture } from '../render/textures';
-import { PALETTE } from '../palette';
+import { PALETTE, LAYOUT } from '../palette';
 import { popIn, toggleFeature, type BuildContext } from './types';
 
 const CHAIR_COLORS = [PALETTE.terracotta, PALETTE.mustard, '#7fc8c0', PALETTE.blush, '#9b8ec9', PALETTE.wainscot];
@@ -341,17 +341,24 @@ export function buildClassroom(ctx: BuildContext, today: Date): AlphabetBanner {
   ] as const) {
     const len = x1 - x0;
     const cx = (x0 + x1) / 2;
-    const planter = rbox(len, 0.34, 0.5, 0.05, mat('#8aa37f', { roughness: 0.8 }), cx, 0.3, 10.6);
+    const planter = rbox(len, 0.34, 0.5, 0.05, mat('#8aa37f', { roughness: 0.8 }), cx, 0.3, LAYOUT.hall.maxZ + 0.6);
     ctx.addStatic(planter);
-    ctx.addStatic(box(len - 0.1, 0.04, 0.4, mat('#5b3d2a', { roughness: 1 }), cx, 0.46, 10.6));
+    ctx.addStatic(box(len - 0.1, 0.04, 0.4, mat('#5b3d2a', { roughness: 1 }), cx, 0.46, LAYOUT.hall.maxZ + 0.6));
     for (let i = 0; i < Math.floor(len / 0.32); i++) {
       const x = x0 + 0.2 + i * 0.32;
-      const bush = sphere(0.14 + rngF() * 0.06, mat(rngF() < 0.5 ? '#6f9e57' : '#5f8f4e', { roughness: 0.8 }), x, 0.55, 10.6 + (rngF() - 0.5) * 0.15, 10);
+      const bush = sphere(
+        0.14 + rngF() * 0.06,
+        mat(rngF() < 0.5 ? '#6f9e57' : '#5f8f4e', { roughness: 0.8 }),
+        x,
+        0.55,
+        LAYOUT.hall.maxZ + 0.6 + (rngF() - 0.5) * 0.15,
+        10,
+      );
       bush.scale.y = 0.8;
       ctx.addStatic(bush);
       if (rngF() < 0.55) {
         const col = ['#f28fad', '#ffd166', '#f4a261', '#c9a7f5', '#fff4e0'][Math.floor(rngF() * 5)] ?? '#ffd166';
-        ctx.addStatic(sphere(0.06, mat(col, { roughness: 0.6 }), x + (rngF() - 0.5) * 0.12, 0.68, 10.6 + (rngF() - 0.5) * 0.2, 8));
+        ctx.addStatic(sphere(0.06, mat(col, { roughness: 0.6 }), x + (rngF() - 0.5) * 0.12, 0.68, LAYOUT.hall.maxZ + 0.6 + (rngF() - 0.5) * 0.2, 8));
       }
     }
   }

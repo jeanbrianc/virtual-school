@@ -2887,3 +2887,94 @@ button.treasure {
     height: 44px;
   }
 }
+
+/* A persistent shortcut beside the game, not another activity in the room. */
+.campus-open {
+  position: absolute;
+  z-index: 10;
+  left: max(12px, env(safe-area-inset-left));
+  top: calc(max(14px, env(safe-area-inset-top)) + 66px);
+  color: #fff8dc;
+  background: #335b4b;
+  box-shadow: var(--shadow-soft);
+  border: 2px solid #fff2cd;
+  font: 600 1.1rem var(--font-child);
+  padding: 8px 14px;
+  min-height: 46px;
+  border-radius: 24px;
+  cursor: pointer;
+}
+.campus-map {
+  width: min(460px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 16px;
+  margin: auto;
+  border: 4px solid #d39e62;
+  border-radius: 24px;
+  background: #fff5da;
+  color: var(--walnut);
+  box-shadow: 0 14px 60px #59351a55;
+}
+.campus-map::backdrop {
+  background: #30241488;
+}
+.campus-map header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.campus-map h2 {
+  font: 600 1.8rem var(--font-child);
+  margin: 0;
+}
+.campus-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.campus-grid button {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  border: 2px solid;
+  border-radius: 16px;
+  background: #fffdf5;
+  box-shadow: 0 3px 0 #c99a6955;
+  padding: 9px 3px;
+  min-height: 64px;
+  cursor: pointer;
+  font: 500 1.07rem var(--font-child);
+  color: var(--walnut);
+}
+.campus-grid button:hover,
+.campus-grid button:focus-visible {
+  background: #ffeabd;
+}
+.campus-grid span {
+  font-size: 1.6rem;
+}
+.campus-grid small {
+  font-size: 0.94rem;
+}
+@media (max-width: 720px) {
+  .campus-open {
+    top: calc(max(14px, env(safe-area-inset-top)) + 55px);
+    padding-inline: 10px;
+    font-size: 1rem;
+  }
+}
+@media (max-width: 375px) {
+  .campus-open {
+    top: calc(max(14px, env(safe-area-inset-top)) + 115px);
+  }
+}
+@media (max-height: 520px) and (min-width: 600px) {
+  .campus-map {
+    width: 94vw;
+  }
+  .campus-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

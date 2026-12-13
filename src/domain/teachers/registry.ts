@@ -6,7 +6,8 @@ export type TeacherActivity =
   | { kind: 'keyboard' }
   | { kind: 'globe' }
   | { kind: 'routine' }
-  | { kind: 'rhythm' };
+  | { kind: 'rhythm' }
+  | { kind: 'language' };
 
 export interface TeacherActivityChoice {
   /** Stable route key, never a label or user-supplied lesson ID. */
@@ -22,7 +23,7 @@ export interface TeacherRegistration {
   local: { questions: readonly string[]; shares: readonly string[]; likes: string; unclear: string };
   activity: TeacherActivity;
   activities: readonly TeacherActivityChoice[];
-  scene: { x: number; z: number; model: 'owl' | 'robot' | 'panda' | 'fox' | 'turtle' | 'otter'; icon: string };
+  scene: { x: number; z: number; model: 'owl' | 'robot' | 'panda' | 'fox' | 'turtle' | 'otter' | 'language-fox'; icon: string };
   room: string;
   startLabel: string;
   completionIcon: string;
@@ -207,6 +208,30 @@ export const TEACHER_REGISTRY = {
       shares: ['Every way of joining in is welcome.', 'Tell a grown-up about a sound you noticed.'],
       likes: 'You like {likes}? You can imagine a gentle beat about it.',
       unclear: 'We can watch a pattern, copy it, or choose matching pictures.',
+    },
+  },
+  mira: {
+    domains: ['vocabulary'],
+    activity: { kind: 'language' },
+    activities: [
+      {
+        id: 'language-corner',
+        label: 'Language Corner',
+        description: 'Try ASL fingerspelling or practice everyday words in another language.',
+        icon: '💬',
+        activity: { kind: 'language' },
+      },
+    ],
+    scene: { x: -7, z: 4.7, model: 'language-fox', icon: '💬' },
+    room: 'the language corner, where you practice fingerspelling and everyday greetings',
+    startLabel: 'Explore languages',
+    completionIcon: '💬',
+    celebration: { icon: '💬', anchor: 'pippa', message: 'You explored another way to say hello!' },
+    local: {
+      questions: ['Which language would you like to explore?'],
+      shares: ['There are so many ways to greet a friend.'],
+      likes: 'We can look for more ways to say {likes} together.',
+      unclear: 'Shall we practice a letter or a hello?',
     },
   },
 } as const satisfies Record<string, TeacherRegistration>;

@@ -1,0 +1,41 @@
+name: School campus and languages browser
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/campus-language-browser.yml'
+      - 'src/**'
+      - 'tests/e2e/**'
+      - 'scripts/**'
+      - 'package*.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: campus-language-browser-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLAYWRIGHT_SAFE_ARTIFACTS: 'true'
+
+jobs:
+  classroom:
+    name: Campus and Language Corner (${{ matrix.device }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [desktop, phone]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- tests/e2e/campus.spec.ts tests/e2e/language-corner.spec.ts --project=${{ matrix.device }}

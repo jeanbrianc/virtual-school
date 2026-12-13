@@ -33,6 +33,7 @@ export function esbuildOptions({ mode, e2e = false, outdir }) {
       __BUILD_MODE__: JSON.stringify(mode),
       __E2E__: JSON.stringify(e2e),
       __APP_VERSION__: JSON.stringify(readPackageVersion()),
+      __LANGUAGE_CAMERA_PREVIEW__: JSON.stringify(languageCameraPreview()),
       // Where the AI helper lives for this build: '' = the local helper
       // (http://127.0.0.1:8787); the AWS build uses '/api' (same site).
       __AI_HELPER_URL__: JSON.stringify(process.env.AI_HELPER_URL ?? ''),
@@ -67,9 +68,21 @@ export function writeIndexHtml(outdir, metafile, { liveReload = false } = {}) {
   writeFileSync(join(outdir, 'index.html'), template.replace('<!-- app:assets -->', tags));
 }
 
+function languageCameraPreview() {
+  return process.env.LANGUAGE_CAMERA_PREVIEW === '1' && existsSync(join(root, '.language-assets', 'hand_landmarker.task'));
+}
+
 export function copyPublic(outdir) {
   const pub = join(root, 'public');
   if (existsSync(pub)) cpSync(pub, outdir, { recursive: true });
+  // Local development/preview only. Never add this experimental runtime to a production publish by accident.
+  const model = join(root, '.language-assets', 'hand_landmarker.task');
+  if (languageCameraPreview()) {
+    const vision = join(outdir, 'language-vision');
+    ensureDir(vision);
+    cpSync(join(root, 'node_modules', '@mediapipe', 'tasks-vision', 'wasm'), vision, { recursive: true });
+    cpSync(model, join(vision, 'hand_landmarker.task'));
+  }
 }
 
 export function ensureDir(dir) {
