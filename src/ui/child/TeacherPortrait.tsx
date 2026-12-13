@@ -52,6 +52,19 @@ export function TeacherPortrait({ id, mood = 'happy', size = 120 }: { id: Teache
         <path d="M54 80h12l-6 8z" fill="#33291f" />
       </svg>
     );
+  if (id === 'mira')
+    return (
+      <svg width={size} height={size} viewBox="0 0 120 120" role="img" aria-label="Mira the silver fox">
+        <circle cx="60" cy="60" r="58" fill="#ece5fc" />
+        <path d="M25 53 24 14 48 33 72 33 96 14 95 53Q104 92 60 105Q16 92 25 53" fill="#79748a" />
+        <path d="M27 64 60 81 93 64Q84 98 60 102Q36 98 27 64" fill="#faead5" />
+        <circle cx="43" cy="54" r="4.3" fill="#291f38" />
+        <circle cx="77" cy="54" r="4.3" fill="#291f38" />
+        <path d="M54 77h12l-6 8z" fill="#291f38" />
+        <path d="M39 96q21 13 42 0l-3 13H42z" fill="#57418d" />
+        <circle cx="60" cy="105" r="6" fill="#facb7a" />
+      </svg>
+    );
   const blinkClass = 'portrait-blink';
   if (id === 'hoot') {
     return (

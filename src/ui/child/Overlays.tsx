@@ -339,7 +339,19 @@ export function DiscoveryCard({
 
 // ─── Parent gate ────────────────────────────────────────────────────────────
 
-export function ParentGate({ pin, showHint, onPass, onClose }: { pin: string; showHint: boolean; onPass: () => void; onClose: () => void }) {
+export function ParentGate({
+  pin,
+  showHint,
+  onPass,
+  onClose,
+  prompt = 'Enter the family PIN to open the Parent Studio.',
+}: {
+  pin: string;
+  showHint: boolean;
+  onPass: () => void;
+  onClose: () => void;
+  prompt?: string;
+}) {
   const [entry, setEntry] = useState('');
   const [shake, setShake] = useState(false);
   const press = (d: string) => {
@@ -367,7 +379,7 @@ export function ParentGate({ pin, showHint, onPass, onClose }: { pin: string; sh
             <Icon name="close" size={28} />
           </button>
         </header>
-        <p className="muted">Enter the family PIN to open the Parent Studio.</p>
+        <p className="muted">{prompt}</p>
         <div className="pin-dots" aria-live="polite">
           {Array.from({ length: pin.length }, (_, i) => (
             <span key={i} className={i < entry.length ? 'on' : ''} />

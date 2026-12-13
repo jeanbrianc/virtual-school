@@ -24,6 +24,7 @@ export const DISCOVERABLE_IDS = (
     'rocket',
     'nova',
     'pippa',
+    'mira',
     'tavi',
     'milo',
     'tank',

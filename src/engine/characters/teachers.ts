@@ -509,10 +509,45 @@ class Milo extends BaseTeacher {
   }
 }
 
+class Mira extends BaseTeacher {
+  id = 'mira' as const;
+  headHeight = 1.72;
+  private figure = new THREE.Group();
+  private head = new THREE.Group();
+  constructor(baseYaw: number) {
+    super(baseYaw);
+    const silver = mat('#79748a');
+    const cream = mat('#faead5');
+    const dark = mat('#291f38');
+    const plum = mat('#57418d');
+    this.head.position.y = 1.2;
+    this.figure.add(sphere(0.29, plum, 0, 0.63, 0), this.head);
+    this.figure.add(rbox(0.42, 0.12, 0.3, 0.03, mat('#ffbf65'), 0, 0.82, 0.23));
+    this.figure.add(sphere(0.24, silver, -0.31, 0.41, -0.21));
+    this.head.add(sphere(0.32, silver, 0, 0, 0), sphere(0.17, cream, 0, -0.09, 0.22), sphere(0.055, dark, 0, -0.04, 0.38));
+    for (const side of [-1, 1]) {
+      const ear = cone(0.12, 0.26, silver, 0.23 * side, 0.28, -0.01);
+      ear.rotation.z = -0.28 * side;
+      this.head.add(ear, sphere(0.038, dark, 0.12 * side, 0.045, 0.29));
+      this.figure.add(sphere(0.085, cream, 0.18 * side, 0.26, 0.22), sphere(0.09, silver, 0.27 * side, 0.66, 0.1));
+    }
+    this.body.add(this.figure);
+  }
+  update(dt: number, lookAt: THREE.Vector3 | null): void {
+    this.time += dt;
+    this.greetT = Math.max(0, this.greetT - dt);
+    this.cheerT = Math.max(0, this.cheerT - dt);
+    this.figure.position.y = 0.018 * Math.sin(this.time * 2) + (this.cheerT > 0 ? 0.05 * Math.abs(Math.sin(this.cheerT * 9)) : 0);
+    this.head.rotation.z = this.greetT > 0 ? 0.1 * Math.sin(this.greetT * 8) : 0.02 * Math.sin(this.time);
+    this.turnToward(dt, lookAt);
+  }
+}
+
 const MODEL_FACTORIES: Record<TeacherRegistration['scene']['model'], (yaw: number) => TeacherModel> = {
   turtle: (yaw) => new Tavi(yaw),
   otter: (yaw) => new Milo(yaw),
   fox: (yaw) => new Pippa(yaw),
+  'language-fox': (yaw) => new Mira(yaw),
   owl: (yaw) => new Hoot(yaw),
   robot: (yaw) => new Digit(yaw),
   panda: (yaw) => new Nova(yaw),

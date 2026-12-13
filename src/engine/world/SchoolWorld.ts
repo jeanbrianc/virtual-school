@@ -14,6 +14,7 @@ import type { Particles } from '../fx/particles';
 import { LAYOUT } from '../palette';
 import { Bookshelf, type ShelfBook } from './bookshelf';
 import type { AlphabetBanner } from './alphabetBanner';
+import { buildCampus, studioTeachers } from './campus';
 import { buildClassroom } from './classroom';
 import { DanceMat } from './danceMat';
 import { buildLibrary } from './library';
@@ -88,6 +89,7 @@ export class SchoolWorld {
     buildMath(ctx);
     buildMuseum(ctx);
     buildAnnexes(ctx);
+    buildCampus(ctx);
     this.addTeachers(ctx);
     this.batchStatic(staticRoot);
   }
@@ -104,10 +106,11 @@ export class SchoolWorld {
   }
 
   private addTeachers(ctx: BuildContext) {
-    const specs = AVAILABLE_TEACHER_IDS.map((id) => ({ id, ...TEACHER_REGISTRY[id].scene, label: `Talk to ${TEACHERS[id].name}` }));
+    const specs = AVAILABLE_TEACHER_IDS.map((id) => ({ id, ...TEACHER_REGISTRY[id].scene, ...studioTeachers[id], label: `Talk to ${TEACHERS[id].name}` }));
     for (const s of specs) {
       // Face toward the middle of the room.
-      const yaw = Math.atan2(0 - s.x, 1.5 - s.z);
+      if (studioTeachers[s.id]) ctx.collide(s.x, s.z, 0.7, 0.7);
+      const yaw = studioTeachers[s.id] ? 0 : Math.atan2(0 - s.x, 1.5 - s.z);
       const t = createTeacher(s.id, yaw);
       t.root.position.set(s.x, 0, s.z);
       this.teachers.set(s.id, t);

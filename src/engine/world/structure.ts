@@ -20,6 +20,7 @@ export interface CutawayWall {
   amount: number;
   /** Height the wall folds down to when cut away. */
   split: number;
+  partition?: { axis: 'x' | 'z'; center: number };
 }
 
 interface Opening {
@@ -112,7 +113,7 @@ export class Structure {
     const stone = mat('#d8cbb3', { roughness: 0.95 });
     for (let i = 0; i < 6; i++) {
       const s = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.06, 18), stone);
-      s.position.set(Math.sin(i * 1.3) * 0.4, 0.0, 11.2 + i * 1.1);
+      s.position.set(Math.sin(i * 1.3) * 0.4, 0.0, LAYOUT.hall.maxZ + 1.2 + i * 1.1);
       s.scale.x = 1.3;
       s.receiveShadow = true;
       this.root.add(s);
@@ -144,19 +145,29 @@ export class Structure {
       { from: 2.5, to: 4.7, bottom: WAINSCOT_H, top: 3.7, kind: 'window' },
       { from: 7.2, to: 11.8, bottom: WAINSCOT_H + 0.1, top: 3.6, kind: 'window' },
     ]);
-    this.wall('south', minX, maxX, maxZ, height, [{ from: -1.3, to: 1.3, bottom: 0, top: 2.7, kind: 'door' }]);
+    this.wall('south', minX, maxX, maxZ, height, []);
     this.wall('west', minZ, maxZ, minX, height, [{ from: LAYOUT.nook.minZ, to: LAYOUT.nook.maxZ, bottom: 0, top: 3.1, kind: 'arch' }]);
     this.wall('east', minZ, maxZ, maxX, height, [
       { from: -5.4, to: -2.6, bottom: 0, top: 3.0, kind: 'door' },
       { from: 4.8, to: 6.7, bottom: 0, top: 2.7, kind: 'door' },
     ]);
+    const arch = (from: number, to: number): Opening => ({ from, to, bottom: 0, top: 2.65, kind: 'arch' });
+    // Connect the north classroom, museum and math doors to a shared gallery.
+    this.wall('south', minX, maxX, 10, 3.55, [arch(-1.75, 1.75)], true);
+    for (const side of ['west', 'east'] as const) {
+      const dir = side === 'west' ? -1 : 1;
+      // Leave the north end of the library open for the overflow shelf and its arrival camera.
+      this.wall(side, dir < 0 ? -3.35 : minZ, 10, dir * 5.25, 3.25, dir < 0 ? [arch(3.3, 6.7)] : [arch(-6.65, -3.35), arch(3.3, 6.7)], true);
+      this.wall('south', dir < 0 ? minX : 5.25, dir < 0 ? -5.25 : maxX, 0, 3.25, dir < 0 ? [arch(-10.5, -7.5)] : [arch(7.5, 10.5)], true);
+      this.wall(side, 10, maxZ, dir * 3.5, 3.25, [arch(14.3, 17.7)], true);
+    }
   }
 
   /**
    * Builds one wall. For north/south walls `a..b` runs along X at z = `line`;
    * for east/west it runs along Z at x = `line`.
    */
-  private wall(side: WallSide, a: number, b: number, line: number, height: number, openings: Opening[]) {
+  private wall(side: WallSide, a: number, b: number, line: number, height: number, openings: Opening[], interior = false) {
     const t = LAYOUT.hall.wall;
     const horizontal = side === 'north' || side === 'south';
     const outward =
@@ -176,8 +187,14 @@ export class Structure {
     this.root.add(lower, upper);
     // The entrance (south) wall folds down to a low knee wall so the default
     // camera looks straight into the room; the others keep their wainscot.
-    const split = side === 'south' ? 0.42 : WAINSCOT_H + 0.1;
-    this.cutaways.push({ side, upper, outward, amount: 0, split });
+    const split = interior || side === 'south' ? 0.42 : WAINSCOT_H + 0.1;
+    const cutaway: CutawayWall = { side, upper, outward, amount: 0, split };
+    if (interior) {
+      upper.name = 'partition-upper';
+      lower.name = 'partition-lower';
+      cutaway.partition = { axis: horizontal ? 'z' : 'x', center };
+    }
+    this.cutaways.push(cutaway);
 
     // Place a box spanning [s0,s1] along the wall, [y0,y1] vertically.
     const place = (s0: number, s1: number, y0: number, y1: number, material: THREE.Material, depth: number, offset: number, parent: THREE.Group) => {
@@ -324,12 +341,12 @@ export class Structure {
 
   /** Mount decor on a wall's upper section so it hides with the cutaway. */
   mountOnWall(side: WallSide, obj: THREE.Object3D): void {
-    const wall = this.cutaways.find((c) => c.side === side);
+    const wall = this.cutaways.find((c) => !c.partition && c.side === side);
     (wall?.upper ?? this.root).add(obj);
   }
 
   /** Applies cut-away amounts from the camera's facing (0 = full wall, 1 = cut). */
-  updateCutaways(cameraForward: THREE.Vector3, dt: number, focus?: THREE.Vector3): void {
+  updateCutaways(cameraForward: THREE.Vector3, dt: number, focus?: THREE.Vector3, camera?: THREE.Vector3): void {
     const f = new THREE.Vector3(cameraForward.x, 0, cameraForward.z).normalize();
     for (const c of this.cutaways) {
       // The follow camera can remain in the hall after the learner crosses
@@ -337,6 +354,13 @@ export class Structure {
       // so the elevated phone camera does not look through the arch header.
       const nearNook =
         c.upper.name === 'west-upper' && focus !== undefined && focus.x < LAYOUT.hall.minX + 2 && focus.z > LAYOUT.nook.minZ && focus.z < LAYOUT.nook.maxZ;
+      // Interior walls must fold from either side, including during a doorway crossing.
+      if (c.partition && focus && camera) {
+        const { axis, center } = c.partition;
+        const learner = focus[axis] - center;
+        c.upper.visible = Math.abs(learner) > 1.25 && learner * (camera[axis] - center) > 0;
+        continue;
+      }
       const target = nearNook || f.dot(c.outward) < -0.3 ? 1 : 0;
       c.amount += (target - c.amount) * Math.min(1, dt * 6);
       const s = 1 - c.amount;

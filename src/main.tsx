@@ -9,6 +9,7 @@ import './styles/life-cycle.css';
 import './styles/pattern-progression.css';
 import './styles/weather.css';
 import './styles/solar-system.css';
+import './styles/language.css';
 import './styles/parent.css';
 import './styles/showcase.css';
 

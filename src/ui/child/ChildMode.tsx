@@ -3,6 +3,7 @@
  * conversations, lessons, celebrations and the core-loop cinematics.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CampusDirectory } from './CampusDirectory';
 import { navigate } from '../../app/router';
 import { useLiveQuery, useServices } from '../../app/services';
 import { FEATURE_FLAGS } from '../../config/gameConfig';
@@ -71,6 +72,7 @@ import { BaseTenFlow } from './flows/BaseTenFlow';
 import { ARITHMETIC_ID } from '../../domain/lessons/baseTenArithmetic';
 import { recordArithmetic } from '../../services/arithmeticService';
 import { ArithmeticFlow } from './flows/ArithmeticFlow';
+import { LanguageFlow } from './flows/LanguageFlow';
 import { TeacherActivityChooser } from './flows/TeacherActivityChooser';
 import { BookshelfViewer, Celebration, DiscoveryCard, HintCard, ParentGate, Treasures, rewardToCelebration, type CelebrationItem } from './Overlays';
 import { MIC_NEEDS_GROWNUP, MIC_NO_BROWSER_SUPPORT, type MicSetup, type TalkKit } from './Talk';
@@ -127,6 +129,7 @@ type Overlay =
   | { kind: 'keyboard' }
   | { kind: 'routine' }
   | { kind: 'rhythm' }
+  | { kind: 'language' }
   | { kind: 'hoot' }
   | { kind: 'lesson'; teacher: TeacherId; lessonId: string; startTier: number }
   | { kind: 'shelf' }
@@ -474,6 +477,13 @@ export function ChildMode({ childId }: { childId: string }) {
       }
       const registeredTeacher = teacherForInteraction(id);
       const activity = registeredTeacher ? TEACHER_REGISTRY[registeredTeacher].activity : undefined;
+      if (activity?.kind === 'language' && registeredTeacher) {
+        game.setInputEnabled(false);
+        void game.focusTeacher(registeredTeacher);
+        services.speechOut.cancel();
+        setOverlay({ kind: 'language' });
+        return;
+      }
       if (activity?.kind === 'rhythm' && registeredTeacher) {
         game.setInputEnabled(false);
         void game.focusTeacher(registeredTeacher);
@@ -981,6 +991,7 @@ export function ChildMode({ childId }: { childId: string }) {
               </button>
             </nav>
           </header>
+          {!preview && !overlay && !busy && !circuitRun && <CampusDirectory gameRef={gameRef} />}
 
           {preview && (
             <div className="preview-ribbon" role="status">
@@ -1079,6 +1090,7 @@ export function ChildMode({ childId }: { childId: string }) {
               }}
             />
           )}
+          {overlay?.kind === 'language' && <LanguageFlow parentPin={data.household.settings.parentPin} muted={muted} onClose={closeSheet} />}
           {overlay?.kind === 'rhythm' && (
             <RhythmFlow
               key={childId}

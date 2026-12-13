@@ -69,7 +69,7 @@ const REWARD_SHOTS: Record<string, { pos: [number, number, number]; look: [numbe
   greenhouse: { pos: [9.5, 4.5, -1.5], look: [16.5, 1, -4] },
   museum: { pos: [-7.5, 3.6, 2.5], look: [-10.5, 1.2, 6.5] },
   science: { pos: [7.5, 3.4, -3.5], look: [9, 1.2, -8.2] },
-  pippa: { pos: [-1.3, 2.7, 6.8], look: [-3.6, 1.2, 4.4] },
+  pippa: { pos: [-6.2, 2.7, 17.4], look: [-8.5, 1.2, 14] },
   aquarium: { pos: [10.8, 2.3, -6.0], look: [13.4, 1.1, -7.9] },
   classroom: { pos: [0, 4.2, 9.5], look: [0, 1.8, 3.5] },
   mobile: { pos: [0, 2.2, 2.0], look: [0, 3.2, -4.4] },
@@ -543,7 +543,7 @@ export class Game {
     for (const id of this.activePets) this.pets.get(id)?.update(dt, this.player.position, this.player.yaw, slot++);
     this.particles.update(dt);
     this.rig.update(dt, this.player.position);
-    this.world.structure.updateCutaways(this.rig.forward, dt, this.player.position);
+    this.world.structure.updateCutaways(this.rig.forward, dt, this.player.position, this.rig.camera.position);
 
     this.drawFrame(dt);
   }
@@ -940,6 +940,18 @@ export class Game {
   /** True while a cinematic (intro, book flight, unlock reveal) is playing. */
   get busy(): boolean {
     return this.cinematicDepth > 0;
+  }
+
+  openDirectory(): boolean {
+    if (!this.input.enabled || this.busy || this.performing || this.disposed) return false;
+    this.setInputEnabled(false);
+    return true;
+  }
+
+  visitRoom(x: number, z: number): void {
+    this.rig.yaw = 0;
+    this.teleport(x, z);
+    this.player.faceToward(new THREE.Vector3(x, 0, z - 1));
   }
 
   playerPosition(): THREE.Vector3 {

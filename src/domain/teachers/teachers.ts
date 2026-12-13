@@ -33,6 +33,22 @@ export interface TeacherProfile {
 }
 
 export const TEACHERS: Record<TeacherId, TeacherProfile> = {
+  mira: {
+    id: 'mira',
+    name: 'Mira',
+    subject: 'ASL & World Languages',
+    species: 'Silver fox language guide',
+    personality: 'Curious, encouraging, and patient about trying a new language.',
+    color: '#4b3c79',
+    accent: '#facb7a',
+    voice: { pitch: 1.02, rate: 0.9 },
+    naturalVoice: { voice: 'coral', style: 'Mira is a cheerful language guide. Speak clearly and patiently without grading the learner.' },
+    introductions: ['Hello, {name}! I’m Mira. Let’s explore some of the ways people talk and sign.'],
+    greetings: ['Welcome to the Language Corner, {name}!'],
+    returnGreetings: ['Ready to explore another way to say hello?'],
+    farewells: ['See you next time, {name}!'],
+    praise: ['Nice practice!'],
+  },
   milo: {
     id: 'milo',
     name: 'Milo',

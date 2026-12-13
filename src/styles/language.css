@@ -1,0 +1,135 @@
+.language-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 44;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: #1c1633a6;
+}
+
+.language-dialog {
+  width: min(100%, 44rem);
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #fbf7ff;
+  color: #2b2440;
+  border: 2px solid #b29bdb;
+  border-radius: 1.3rem;
+  padding: clamp(0.7rem, 3vw, 1.5rem);
+  box-shadow: 0 18px 55px #2116387a;
+}
+
+.language-header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.language-header h2,
+.language-header p,
+.language-card h3,
+.language-card h4 {
+  margin: 0;
+}
+
+.language-header h2 {
+  font-size: clamp(1.2rem, 4vw, 1.85rem);
+}
+
+.language-header p,
+.language-stage {
+  color: #604887;
+  font-size: 0.76rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+}
+
+.language-tracks,
+.language-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.65rem 0;
+}
+
+.language-dialog button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.language-tracks button,
+.language-choices button {
+  border: 1px solid #ab96cf;
+  border-radius: 0.75rem;
+  padding: 0.45rem 0.7rem;
+  background: #f8f3ff;
+  color: #362655;
+  font: inherit;
+  font-weight: 750;
+}
+
+.language-tracks button[aria-pressed='true'],
+.language-choices button[aria-pressed='true'] {
+  background: #514079;
+  color: #fff;
+  border-color: #514079;
+}
+
+.language-dialog button:focus-visible {
+  outline: 3px solid #7845c3;
+  outline-offset: 2px;
+}
+
+.language-card {
+  background: white;
+  border: 1px solid #e1d4f4;
+  border-radius: 0.85rem;
+  padding: clamp(0.7rem, 3vw, 1rem);
+}
+
+.language-card p {
+  margin: 0.45rem 0;
+}
+
+.language-card > .btn {
+  margin: 0.25rem 0.35rem 0.25rem 0;
+}
+
+.language-demonstration {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.6rem;
+}
+
+.language-hand {
+  width: clamp(75px, 24vw, 118px);
+  flex: none;
+}
+
+.language-camera {
+  background: #f5efff;
+  border-radius: 0.75rem;
+  padding: 0.65rem;
+  margin-top: 0.5rem;
+}
+
+.language-camera video:not([hidden]) {
+  width: min(100%, 17rem);
+  border-radius: 0.6rem;
+  background: #241b3b;
+  transform: scaleX(-1);
+}
+
+.language-card .language-word {
+  font-size: clamp(1.5rem, 8vw, 2.65rem);
+  margin: 0.5rem 0;
+}
+
+.language-meaning {
+  font-size: 1.1rem;
+  font-weight: 750;
+}

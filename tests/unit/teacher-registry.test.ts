@@ -22,7 +22,7 @@ import { createTeacher } from '../../src/engine/characters/teachers';
 import { parseSpeakInput } from '../../scripts/ai-helper/openai';
 
 it('every stable teacher has a complete profile, curriculum activity, local voice and scene', () => {
-  assert.deepEqual(TEACHER_IDS, ['hoot', 'digit', 'pippa', 'tavi', 'nova', 'milo']);
+  assert.deepEqual(TEACHER_IDS, ['hoot', 'digit', 'pippa', 'tavi', 'nova', 'milo', 'mira']);
   assert.equal(new Set(TEACHER_IDS).size, TEACHER_IDS.length);
   for (const id of TEACHER_IDS) {
     const r = TEACHER_REGISTRY[id],
@@ -42,8 +42,10 @@ it('every stable teacher has a complete profile, curriculum activity, local voic
             : 'story-chat';
     if (r.activity.kind === 'lesson') assert.equal(getLesson(lessonId)?.teacherId, id);
     const skills = skillsForLesson(lessonId);
-    assert.ok(skills.length);
-    assert.ok(skills.every((s) => getSkill(s.id) && r.domains.includes(s.domainId as never)));
+    if (r.activity.kind !== 'language') {
+      assert.ok(skills.length);
+      assert.ok(skills.every((s) => getSkill(s.id) && r.domains.includes(s.domainId as never)));
+    }
     const opening = teacherOpening(id, { childName: 'Test Learner', firstMeeting: true, visitsToday: 0, booksCompleted: 0 }, 12);
     assert.deepEqual(opening, teacherOpening(id, { childName: 'Test Learner', firstMeeting: true, visitsToday: 0, booksCompleted: 0 }, 12));
     assert.ok(opening.join(' ').includes(p.name));
@@ -77,6 +79,7 @@ it('unknown, retired and prototype IDs are rejected or shown safely; existing sa
 it('shared activity choices preserve defaults and reject cross-teacher or unknown route keys', () => {
   const defaults = {
     milo: { kind: 'rhythm' },
+    mira: { kind: 'language' },
     hoot: { kind: 'reading' },
     digit: { kind: 'lesson', lessonId: 'moon-rocks' },
     pippa: { kind: 'lesson', lessonId: 'patterns-shapes' },
@@ -107,9 +110,9 @@ it('shared activity choices preserve defaults and reject cross-teacher or unknow
   }
 });
 
-it('only Hoot, Digit, Pippa and Nova are available; hidden teachers retain stable profiles and curriculum', () => {
-  assert.deepEqual(AVAILABLE_TEACHER_IDS, ['hoot', 'digit', 'pippa', 'nova']);
-  assert.deepEqual(TEACHER_DISCOVERIES, ['hoot', 'digit', 'pippa', 'nova']);
+it('only Hoot, Digit, Pippa, Nova and Mira are available; hidden teachers retain stable profiles and curriculum', () => {
+  assert.deepEqual(AVAILABLE_TEACHER_IDS, ['hoot', 'digit', 'pippa', 'nova', 'mira']);
+  assert.deepEqual(TEACHER_DISCOVERIES, ['hoot', 'digit', 'pippa', 'nova', 'mira']);
   assert.deepEqual(undiscovered(['milo', 'tavi', 'hoot'], []), ['hoot']);
   for (const id of ['milo', 'tavi'] as const) {
     assert.equal(isTeacherAvailable(id), false);
