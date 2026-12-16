@@ -80,7 +80,24 @@ test('five offline rounds retain retries, hint and skipped outcomes under Nova a
   await page.getByRole('button', { name: 'Show me a hint', exact: false }).click();
   await page.getByRole('button', { name: 'Michigan', exact: true }).press('Enter');
   await expect(page.getByTestId('dialogue-line')).toContainText('Yes!');
-  await page.getByRole('button', { name: 'Next place!', exact: false }).click();
+  const next = page.getByRole('button', { name: 'Next place!', exact: false });
+  await expect(page.locator('.dialogue-line-reveal')).toContainText('Yes!');
+  // Sample the geometry at two points in a typewriter reveal without relying on animation timing.
+  const revealMovement = await next.evaluate((button) => {
+    const reveal = button.closest('[role="dialog"]')?.querySelector('.dialogue-line-reveal');
+    if (!reveal?.firstChild) throw new Error('Expected the visible dialogue line');
+    const text = reveal.firstChild;
+    const before = button.getBoundingClientRect().y;
+    const fullText = text.nodeValue;
+    try {
+      text.nodeValue = '';
+      return Math.abs(before - button.getBoundingClientRect().y);
+    } finally {
+      text.nodeValue = fullText;
+    }
+  });
+  expect(revealMovement).toBeLessThan(1);
+  await next.click();
   await page.getByRole('button', { name: 'Skip this place', exact: false }).click();
   await expect(page.getByTestId('dialogue-line')).toContainText('We skipped');
   await page.getByRole('button', { name: 'Next place!', exact: false }).click();

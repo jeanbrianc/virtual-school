@@ -573,11 +573,19 @@ kbd {
   gap: 6px;
 }
 .dialogue-line {
+  /* Keep the answer targets still as the typewriter reveals wrapped text. */
+  display: grid;
   margin: 10px 0 14px;
   font-size: 1.45rem;
   line-height: 1.4;
   color: var(--ink);
   min-height: 2.8em;
+}
+.dialogue-line > span:not(.sr-only) {
+  grid-area: 1 / 1;
+}
+.dialogue-line-measure {
+  visibility: hidden;
 }
 .dialogue-content {
   animation: fade-in 0.3s ease;
@@ -621,10 +629,12 @@ kbd {
     border-color 0.15s,
     background 0.2s;
 }
-.choice:hover:not(:disabled) {
-  transform: translateY(-3px);
-  border-color: var(--mustard);
-  box-shadow: 0 7px 0 #e8c77e;
+@media (hover: hover) and (pointer: fine) {
+  .choice:hover:not(:disabled) {
+    transform: translateY(-3px);
+    border-color: var(--mustard);
+    box-shadow: 0 7px 0 #e8c77e;
+  }
 }
 .choice:active:not(:disabled) {
   transform: translateY(2px);

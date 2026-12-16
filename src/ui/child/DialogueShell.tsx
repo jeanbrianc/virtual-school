@@ -81,7 +81,12 @@ export function DialogueShell({
           </div>
         </div>
         <p className="dialogue-line" aria-live="polite" data-testid="dialogue-line">
-          {shown}
+          <span className="dialogue-line-measure" aria-hidden="true">
+            {line}
+          </span>
+          <span className="dialogue-line-reveal" aria-hidden="true">
+            {shown}
+          </span>
           <span className="sr-only">{line}</span>
         </p>
         {children && <div className="dialogue-content">{children}</div>}
