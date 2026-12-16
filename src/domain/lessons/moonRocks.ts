@@ -223,7 +223,7 @@ export const moonRocksLesson: LessonDefinition = {
   title: 'Moon Rock Rescue (adaptive number sense & operations)',
   childTitle: 'Moon Rock Rescue',
   completeTitle: 'Rocket Rescue Complete! 🚀',
-  intro: ['Emergency on the moon, {name}!', 'My moon rocks are everywhere and my rocket can’t launch without them. Will you help me count and load them?'],
+  intro: ['Emergency on the moon, {name}!', 'My moon rocks are everywhere and my rocket can’t launch without them. Let’s count and load them together!'],
   outro: 'Every rock is safe! My rocket is one step closer to launch. You’re a super space helper!',
   rounds: 5,
   tiers: TIERS.map((t) => ({ skillId: t.skillId, label: t.label })),
