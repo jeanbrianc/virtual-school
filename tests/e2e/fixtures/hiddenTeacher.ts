@@ -79,9 +79,10 @@ export function hiddenTeacherTests(id: 'milo' | 'tavi') {
     expect(await savedState(page)).toEqual(before);
 
     // Aim the ordinary camera at the former teacher's floor position, then use real input.
+    // Approach Milo through the main hall, clear of the new west partition at x = -5.25.
     const points =
       id === 'milo'
-        ? [{ x: -4.9, z: 6.8 }, { x: -5.3, z: 3.3 }, { x: -5.3, z: 0 }, { x: -5.3, z: -3 }, { x: -5.5, z: -5.8 }, TEACHER_REGISTRY[id].scene]
+        ? [{ x: -4.55, z: 6.8 }, { x: -4.55, z: 3.3 }, { x: -4.55, z: 0 }, { x: -4.55, z: -3 }, { x: -4.55, z: -5.8 }, TEACHER_REGISTRY[id].scene]
         : [TEACHER_REGISTRY[id].scene];
     for (const point of points) {
       const initial = await page.evaluate(({ x, z }) => {
