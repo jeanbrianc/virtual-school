@@ -33,7 +33,7 @@ export interface LessonFlowProps {
   speech: Speech;
   playSfx: (name: 'correct' | 'tryAgain' | 'click' | 'sparkle' | 'splash' | 'plop') => void;
   onSaveContinue?: (run: LessonRun, transcript: TranscriptLine[], startedAt: string, parentNotes: string[]) => Promise<void>;
-  onComplete: (run: LessonRun, transcript: TranscriptLine[], startedAt: string, parentNotes: string[]) => void;
+  onComplete: (run: LessonRun, transcript: TranscriptLine[], startedAt: string, parentNotes: string[]) => Promise<void>;
   onClose: (transcript: TranscriptLine[], startedAt: string, parentNotes: string[]) => void;
   /** Microphone and conversation service for chatting before the lesson. */
   talk: TalkKit;
@@ -523,6 +523,7 @@ export function LessonFlow(props: LessonFlowProps) {
                 setSaving(true);
                 try {
                   await props.onSaveContinue(run, transcript.current, startedAt.current, talk.notes);
+                  if (active.current) talk.reset();
                 } catch {
                   say('Let’s try saving that again.');
                   return;
@@ -548,7 +549,15 @@ export function LessonFlow(props: LessonFlowProps) {
               playSfx('click');
               submitted.current = true;
               setSaving(true);
-              if (run) props.onComplete(run, transcript.current, startedAt.current, talk.notes);
+              try {
+                if (run) await props.onComplete(run, transcript.current, startedAt.current, talk.notes);
+              } catch {
+                if (active.current) {
+                  submitted.current = false;
+                  setSaving(false);
+                  say('Let’s try saving that again.');
+                }
+              }
             }}
           />
         </div>
