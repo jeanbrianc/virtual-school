@@ -146,7 +146,8 @@ export class Game {
   private moveDone: Promise<void> | null = null;
   /** A tap made mid-move, done when the move ends. */
   private afterMove: (() => void) | null = null;
-  private reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  private readonly motionPreference = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : undefined;
+  private reducedMotion = this.motionPreference?.matches ?? false;
   private frameCount = 0;
   fps = 0;
   private fpsTime = 0;
@@ -543,7 +544,13 @@ export class Game {
     for (const id of this.activePets) this.pets.get(id)?.update(dt, this.player.position, this.player.yaw, slot++);
     this.particles.update(dt);
     this.rig.update(dt, this.player.position);
-    this.world.structure.updateCutaways(this.rig.forward, dt, this.player.position, this.rig.camera.position);
+    this.world.structure.updateCutaways(
+      this.rig.forward,
+      dt,
+      this.player.position,
+      this.rig.camera.position,
+      this.motionPreference?.matches ?? this.reducedMotion,
+    );
 
     this.drawFrame(dt);
   }

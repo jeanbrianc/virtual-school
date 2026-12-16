@@ -2917,6 +2917,27 @@ button.treasure {
 }
 
 /* A persistent shortcut beside the game, not another activity in the room. */
+.campus-arrival {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: #ead2a6;
+  animation: campus-arrival 320ms ease-out both;
+}
+@keyframes campus-arrival {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .campus-arrival {
+    display: none;
+  }
+}
 .campus-open {
   position: absolute;
   z-index: 10;
