@@ -573,11 +573,19 @@ kbd {
   gap: 6px;
 }
 .dialogue-line {
+  /* Keep the answer targets still as the typewriter reveals wrapped text. */
+  display: grid;
   margin: 10px 0 14px;
   font-size: 1.45rem;
   line-height: 1.4;
   color: var(--ink);
   min-height: 2.8em;
+}
+.dialogue-line > span:not(.sr-only) {
+  grid-area: 1 / 1;
+}
+.dialogue-line-measure {
+  visibility: hidden;
 }
 .dialogue-content {
   animation: fade-in 0.3s ease;
@@ -621,10 +629,12 @@ kbd {
     border-color 0.15s,
     background 0.2s;
 }
-.choice:hover:not(:disabled) {
-  transform: translateY(-3px);
-  border-color: var(--mustard);
-  box-shadow: 0 7px 0 #e8c77e;
+@media (hover: hover) and (pointer: fine) {
+  .choice:hover:not(:disabled) {
+    transform: translateY(-3px);
+    border-color: var(--mustard);
+    box-shadow: 0 7px 0 #e8c77e;
+  }
 }
 .choice:active:not(:disabled) {
   transform: translateY(2px);
@@ -2585,17 +2595,45 @@ button.treasure {
   }
 }
 
-/* Map scroll stays inside the sheet; every shape has a full-size list alternative. */
+/* Scale the complete map into its frame, including the Alaska/Hawaii insets.
+   The labeled list remains a full-size alternative for small states. */
+.dialogue-geography {
+  max-height: calc(100dvh - 24px);
+  bottom: 12px;
+}
+.dialogue-geography .dialogue-line {
+  min-height: 1.4em;
+  font-size: 1.2rem;
+  margin: 8px 0;
+}
+.geography-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+.geography-toolbar p {
+  margin: 0;
+}
+.dialogue-geography .choices {
+  margin-top: 8px;
+}
+.dialogue-geography .choice {
+  min-height: 48px;
+  padding: 8px 12px;
+  font-size: 1rem;
+}
 .geography-map {
-  overflow: auto;
-  max-height: 32vh;
+  width: 100%;
+  height: clamp(120px, min(38dvh, calc(100dvh - 430px)), 380px);
   background: #e4f3fa;
   border-radius: 18px;
 }
 .geography-map svg {
   display: block;
   width: 100%;
-  min-width: 640px;
+  height: 100%;
 }
 .geography-map path {
   cursor: pointer;
@@ -2889,6 +2927,27 @@ button.treasure {
 }
 
 /* A persistent shortcut beside the game, not another activity in the room. */
+.campus-arrival {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: #ead2a6;
+  animation: campus-arrival 320ms ease-out both;
+}
+@keyframes campus-arrival {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .campus-arrival {
+    display: none;
+  }
+}
 .campus-open {
   position: absolute;
   z-index: 10;

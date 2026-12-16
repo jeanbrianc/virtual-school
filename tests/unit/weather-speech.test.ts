@@ -34,6 +34,22 @@ it('weather read-aloud requires a confirmed local voice, rechecks it and never r
   assert.equal(calls.length, 1);
 });
 
+it('weather voice discovery tolerates missing speech events or synthesis', (t) => {
+  const original = globalThis.window;
+  const browser = { speechSynthesis: { getVoices: () => [] } as Partial<SpeechSynthesis> | undefined };
+  Object.assign(globalThis, { window: browser });
+  t.after(() => Object.assign(globalThis, { window: original }));
+  const output = new BrowserSpeechOutput();
+  const report = () => assert.fail('a browser without voice events cannot notify');
+  assert.equal(output.voiceFor(), undefined);
+  output.onVoicesChanged(report)();
+  browser.speechSynthesis = {};
+  assert.equal(output.voiceFor(), undefined);
+  browser.speechSynthesis = undefined;
+  assert.equal(output.voiceFor(), undefined);
+  output.onVoicesChanged(report)();
+});
+
 // Canonical localOnly browser contract from safety containment 0d72b0c.
 it('contained browser speech uses a verified local voice or remains text-only', async (t) => {
   const utterances: { text: string; voice?: SpeechSynthesisVoice; onend?: () => void }[] = [];

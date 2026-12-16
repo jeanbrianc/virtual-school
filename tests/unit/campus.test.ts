@@ -76,3 +76,26 @@ it('the gallery has walls beside its openings and folds when the camera is acros
   world.structure.updateCutaways(new THREE.Vector3(0, 0, -1), 1, to, new THREE.Vector3(0, 4, 18));
   assert.equal(wall.upper.visible, true);
 });
+
+it('the Science partition eases across a sightline and ignores its extension into the Gallery', () => {
+  const { world } = setup();
+  const { structure } = world;
+  const wall = structure.cutaways.find((c) => c.partition?.axis === 'x' && c.partition.center > 5 && c.partition.to === 10)!;
+  const forward = new THREE.Vector3(-1, 0, 0);
+  const hall = new THREE.Vector3(3.8, 1, -3);
+  const across = new THREE.Vector3(8, 3, -3);
+  structure.updateCutaways(forward, 1 / 60, hall, across);
+  const first = wall.amount;
+  assert.ok(first > 0 && first < 1);
+  structure.updateCutaways(forward, 1 / 60, hall, across);
+  assert.ok(wall.amount > first && wall.amount < 1);
+
+  structure.updateCutaways(forward, 1 / 60, hall, across, true);
+  assert.equal(wall.upper.visible, false);
+
+  const beyondWall = new THREE.Vector3(3.8, 1, 13);
+  const beyondCamera = new THREE.Vector3(8, 3, 13);
+  structure.updateCutaways(forward, 1 / 60, beyondWall, beyondCamera, true);
+  assert.equal(wall.amount, 0);
+  assert.equal(wall.upper.visible, true);
+});

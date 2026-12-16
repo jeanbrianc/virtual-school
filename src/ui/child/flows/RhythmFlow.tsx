@@ -216,12 +216,13 @@ export function RhythmFlow({
     const current = stateRef.current.stage;
     if (current !== 'calibrate' && current !== 'attempt') return;
     const now = performance.now();
-    if (current === 'attempt' && (eventTime > now + 20 || now - eventTime > 250)) {
+    const usableTimestamp = Number.isFinite(eventTime) && eventTime > 0 && eventTime <= now + 20 && now - eventTime <= 250;
+    if (current === 'attempt' && (!usableTimestamp || eventTime <= (taps.current.at(-1) ?? -Infinity))) {
       record('explored', kind);
       return;
     }
     input.current = input.current && input.current !== kind ? 'mixed' : kind;
-    taps.current.push(now);
+    taps.current.push(usableTimestamp ? eventTime : now);
     setTapCount(taps.current.length);
     if (current === 'calibrate' && taps.current.length === 3) {
       const pace = comfortablePulse(taps.current);
@@ -396,15 +397,15 @@ export function RhythmFlow({
                   <>
                     <p>Match the picture above. Take as long as you like.</p>
                     <div className="rhythm-choices">
-                      {(round === 0 ? ['b', 'a'] : ['a', 'b']).map((choice) => (
+                      {(['b', 'a'] as const).map((choice) => (
                         <button
                           key={choice}
                           type="button"
-                          aria-label={`Choose ${rhythmLabel(beats, choice as 'a' | 'b')}`}
+                          aria-label={`Choose ${rhythmLabel(beats, choice)}`}
                           data-testid={`rhythm-choice-${choice}`}
                           onClick={() => record(choice === pattern ? 'matched' : 'explored', 'choice')}
                         >
-                          <Pattern beats={beats} pattern={choice as 'a' | 'b'} />
+                          <Pattern beats={beats} pattern={choice} />
                         </button>
                       ))}
                     </div>

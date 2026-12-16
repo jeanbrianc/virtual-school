@@ -23,29 +23,40 @@ export const rooms = [
   { title: 'Languages', icon: '🌍', hint: AVAILABLE_TEACHER_IDS.some((id) => String(id) === 'mira') ? 'Mira' : 'Greetings', color: '#216b66', x: 8.5, z: 15.7 },
 ] as const;
 
-function sign(text: string, color: string, width: number, height: number) {
-  const map = canvasTexture(768, 192, (c, w, h) => {
+export function campusSign(text: string, color: string, width: number, height: number) {
+  const map = canvasTexture(512, Math.round((512 * height) / width), (c, w, h) => {
     c.fillStyle = color;
     c.fillRect(0, 0, w, h);
     c.strokeStyle = '#ffedbd';
-    c.lineWidth = 6;
-    c.strokeRect(12, 12, w - 24, h - 24);
+    const rim = Math.round(h * 0.07);
+    c.lineWidth = Math.max(2, rim * 0.45);
+    c.strokeRect(rim, rim, w - 2 * rim, h - 2 * rim);
     c.fillStyle = '#fff8e4';
-    c.font = 'bold 86px "Fredoka", sans-serif';
+    c.font = `700 ${Math.round(h * 0.57)}px "Fredoka", sans-serif`;
     c.textBaseline = 'middle';
     c.textAlign = 'center';
-    c.fillText(text, w / 2, h / 2, w - 58);
+    c.fillText(text, w / 2, h / 2, w - 4 * rim);
   });
   return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map }));
 }
 
 export function buildCampus(ctx: BuildContext) {
-  // Inlaid threshold signs stay readable even with the walls folded away.
-  for (const [i, z] of [-5, -5, 5, 5, 11.3, 18.5, 16, 16].entries()) {
+  // Wayfinding stays on the approach side, clear of both jambs and the dance rug.
+  const markers = [
+    [-4.34, -5, 1.42],
+    [4.34, -5, 1.42],
+    [-3.65, 5, 2.45],
+    [3.65, 5, 2.45],
+    [0, 11.35, 2.65],
+    [0, 18.5, 2.65],
+    [-0.98, 16, 1.68],
+    [0.98, 16, 1.68],
+  ] as const;
+  for (const [i, [x, z, width]] of markers.entries()) {
     const room = rooms[i]!;
-    const tile = sign(room.title, room.color, 2.75, 0.88);
+    const tile = campusSign(room.title, room.color, width, width < 2 ? 0.54 : 0.77);
     tile.rotation.x = -Math.PI / 2;
-    tile.position.set(i < 4 ? Math.sign(room.x) * 5.25 : i < 6 ? 0 : Math.sign(room.x) * 3.5, 0.042, z);
+    tile.position.set(x, 0.042, z);
     ctx.addStatic(tile);
   }
   for (const dir of [-1, 1]) {
@@ -53,14 +64,14 @@ export function buildCampus(ctx: BuildContext) {
     const room = art ? rooms[6] : rooms[7];
     const x = dir * 8.5;
     // On a portrait phone both gallery doors can be outside the camera frustum.
-    const arrow = sign(art ? '← Shapes' : 'Languages →', room.color, 1.95, 0.65);
+    const arrow = campusSign(art ? '← Shapes' : 'Languages →', room.color, 1.65, 0.58);
     arrow.rotation.x = -Math.PI / 2;
     arrow.position.set(dir * 1.02, 0.04, 13.2);
     ctx.addStatic(arrow);
     const rug = box(7, 0.018, 5, mat(art ? '#edab92' : '#84c5ba'), x, 0.01, 15.1);
     ctx.addStatic(rug);
     ctx.addStatic(box(6.6, 0.012, 4.6, mat(art ? '#ffe1b1' : '#c8e4cf'), x, 0.026, 15.1));
-    const board = sign(room.title, room.color, 5.4, 1.2);
+    const board = campusSign(room.title, room.color, 5.4, 1.2);
     board.position.set(x, 2.7, 10.75);
     ctx.addStatic(board);
     const wood = mat('#995a32');
@@ -86,7 +97,7 @@ export function buildCampus(ctx: BuildContext) {
         if (i === 0) shape.scale.z = 0.1;
         ctx.addStatic(shape);
       } else {
-        const hello = sign(['¡Hola!', 'Bonjour!', 'Hallo!'][i]!, color, 1.8, 0.65);
+        const hello = campusSign(['¡Hola!', 'Bonjour!', 'Hallo!'][i]!, color, 1.8, 0.65);
         hello.position.set(cx, 1.36, 12);
         ctx.addStatic(hello);
       }

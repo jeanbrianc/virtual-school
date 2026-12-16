@@ -199,12 +199,12 @@ export const noInput: SpeechInput = {
 
 export class BrowserSpeechOutput implements SpeechOutput {
   get available(): boolean {
-    return typeof window !== 'undefined' && 'speechSynthesis' in window;
+    return typeof window !== 'undefined' && Boolean(window.speechSynthesis);
   }
 
   /** Only voices built into this computer: network voices would send the text away. */
   private localVoices(): SpeechSynthesisVoice[] {
-    if (!this.available) return [];
+    if (!this.available || typeof window.speechSynthesis.getVoices !== 'function') return [];
     return window.speechSynthesis.getVoices().filter((v) => v.localService && /^en([-_]|$)/i.test(v.lang));
   }
 
@@ -219,6 +219,7 @@ export class BrowserSpeechOutput implements SpeechOutput {
   onVoicesChanged(cb: () => void): () => void {
     if (!this.available) return () => undefined;
     const synth = window.speechSynthesis;
+    if (typeof synth.addEventListener !== 'function' || typeof synth.removeEventListener !== 'function') return () => undefined;
     synth.addEventListener('voiceschanged', cb);
     return () => synth.removeEventListener('voiceschanged', cb);
   }

@@ -41,7 +41,7 @@ export async function recordRoutine(ctx: ServiceContext, childId: string, run: R
     summary,
   };
   const evidence = solved.flatMap((trial, i) =>
-    ROUTINE_SKILLS.map((skillId) => ({
+    ROUTINE_SKILLS.map((skillId, skillIndex) => ({
       ...makeEvidence(ctx, {
         childId,
         skillId,
@@ -52,7 +52,9 @@ export async function recordRoutine(ctx: ServiceContext, childId: string, run: R
         statement: `Ordered ${trial.task.size} fictional ${trial.task.theme} picture cards within the stated before/after constraints; ${trial.outcome}. Input: ${trial.modalities.join(', ') || 'not observed'}. Support: ${trial.scaffolds.join(', ') || 'none'}. Alternative valid orders accepted. No inference about real routines, reading, explanation or motor proficiency.`,
         createdBy: 'system',
       }),
-      id: `${id}:evidence:${i}:${skillId}`,
+      // UUID-shaped child/run IDs already take most of sync's 120-character ID budget.
+      // Keep the full skill ID in the record, and use its stable ordinal only in this key.
+      id: `${id}:e:${i}:${skillIndex}`,
     })),
   );
   const interaction: TeacherInteraction = {

@@ -1,12 +1,14 @@
-import { useRef, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import type { Game } from '../../engine/Game';
 import { rooms } from '../../engine/world/campus';
 
 export function CampusDirectory({ gameRef }: { gameRef: RefObject<Game | null> }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const map = useRef<HTMLDialogElement>(null);
+  const [arrival, setArrival] = useState(0);
   return (
     <>
+      {arrival > 0 && <div key={arrival} aria-hidden="true" className="campus-arrival" />}
       <button
         type="button"
         className="campus-open"
@@ -36,7 +38,11 @@ export function CampusDirectory({ gameRef }: { gameRef: RefObject<Game | null> }
               type="button"
               style={{ borderColor: room.color }}
               onClick={() => {
-                gameRef.current?.visitRoom(room.x, room.z);
+                const game = gameRef.current;
+                if (game) {
+                  game.visitRoom(room.x, room.z);
+                  setArrival((current) => current + 1);
+                }
                 map.current?.close();
                 trigger.current?.blur();
               }}

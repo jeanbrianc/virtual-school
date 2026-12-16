@@ -6,9 +6,10 @@
  */
 import * as THREE from 'three';
 import { CollisionWorld } from '../core/collision';
-import { box, glassMat, mat } from '../render/kit';
+import { box, glassMat, mat, rbox } from '../render/kit';
 import { beadboardTexture, canvasTexture, landscapeTexture, wallpaperTexture, woodFloorTexture } from '../render/textures';
 import { LAYOUT, PALETTE } from '../palette';
+import { campusSign, rooms } from './campus';
 
 export type WallSide = 'north' | 'south' | 'east' | 'west';
 
@@ -20,8 +21,10 @@ export interface CutawayWall {
   amount: number;
   /** Height the wall folds down to when cut away. */
   split: number;
-  partition?: { axis: 'x' | 'z'; center: number };
+  partition?: { axis: 'x' | 'z'; center: number; from: number; to: number };
 }
+
+type DoorSign = Pick<(typeof rooms)[number], 'title' | 'color'>;
 
 interface Opening {
   from: number;
@@ -29,6 +32,7 @@ interface Opening {
   bottom: number;
   top: number;
   kind: 'window' | 'door' | 'arch';
+  signs?: { negative?: DoorSign; positive?: DoorSign };
 }
 
 const WAINSCOT_H = 1.2;
@@ -151,15 +155,19 @@ export class Structure {
       { from: -5.4, to: -2.6, bottom: 0, top: 3.0, kind: 'door' },
       { from: 4.8, to: 6.7, bottom: 0, top: 2.7, kind: 'door' },
     ]);
-    const arch = (from: number, to: number): Opening => ({ from, to, bottom: 0, top: 2.65, kind: 'arch' });
+    const arch = (from: number, to: number, signs?: Opening['signs']): Opening => ({ from, to, bottom: 0, top: 2.65, kind: 'arch', signs });
     // Connect the north classroom, museum and math doors to a shared gallery.
-    this.wall('south', minX, maxX, 10, 3.55, [arch(-1.75, 1.75)], true);
+    this.wall('south', minX, maxX, 10, 3.55, [arch(-1.75, 1.75, { negative: rooms[5], positive: rooms[4] })], true);
     for (const side of ['west', 'east'] as const) {
       const dir = side === 'west' ? -1 : 1;
       // Leave the north end of the library open for the overflow shelf and its arrival camera.
-      this.wall(side, dir < 0 ? -3.35 : minZ, 10, dir * 5.25, 3.25, dir < 0 ? [arch(3.3, 6.7)] : [arch(-6.65, -3.35), arch(3.3, 6.7)], true);
-      this.wall('south', dir < 0 ? minX : 5.25, dir < 0 ? -5.25 : maxX, 0, 3.25, dir < 0 ? [arch(-10.5, -7.5)] : [arch(7.5, 10.5)], true);
-      this.wall(side, 10, maxZ, dir * 3.5, 3.25, [arch(14.3, 17.7)], true);
+      const hallDoors =
+        dir < 0 ? [arch(3.3, 6.7, { positive: rooms[2] })] : [arch(-6.65, -3.35, { negative: rooms[1] }), arch(3.3, 6.7, { negative: rooms[3] })];
+      const wingDoor = dir < 0 ? arch(-10.5, -7.5, { positive: rooms[0], negative: rooms[2] }) : arch(7.5, 10.5, { positive: rooms[1], negative: rooms[3] });
+      const studioDoor = arch(14.3, 17.7, dir < 0 ? { positive: rooms[6], negative: rooms[5] } : { negative: rooms[7], positive: rooms[5] });
+      this.wall(side, dir < 0 ? -3.35 : minZ, 10, dir * 5.25, 3.25, hallDoors, true);
+      this.wall('south', dir < 0 ? minX : 5.25, dir < 0 ? -5.25 : maxX, 0, 3.25, [wingDoor], true);
+      this.wall(side, 10, maxZ, dir * 3.5, 3.25, [studioDoor], true, true);
     }
   }
 
@@ -167,7 +175,7 @@ export class Structure {
    * Builds one wall. For north/south walls `a..b` runs along X at z = `line`;
    * for east/west it runs along Z at x = `line`.
    */
-  private wall(side: WallSide, a: number, b: number, line: number, height: number, openings: Opening[], interior = false) {
+  private wall(side: WallSide, a: number, b: number, line: number, height: number, openings: Opening[], interior = false, galleryJoins = false) {
     const t = LAYOUT.hall.wall;
     const horizontal = side === 'north' || side === 'south';
     const outward =
@@ -192,7 +200,7 @@ export class Structure {
     if (interior) {
       upper.name = 'partition-upper';
       lower.name = 'partition-lower';
-      cutaway.partition = { axis: horizontal ? 'z' : 'x', center };
+      cutaway.partition = { axis: horizontal ? 'z' : 'x', center, from: a, to: b };
     }
     this.cutaways.push(cutaway);
 
@@ -254,32 +262,78 @@ export class Structure {
       cursor = o.to;
     }
     doorSpans.push([cursor, b]);
+    const faces = interior ? [1, -1] : [1];
     for (const [s0, s1] of doorSpans) {
-      place(s0, s1, 0.12, Math.min(WAINSCOT_H, split), this.wainscotMat, 0.04, inset, lower);
-      if (split < WAINSCOT_H) place(s0, s1, split, WAINSCOT_H, this.wainscotMat, 0.04, inset, upper);
-      place(s0, s1, WAINSCOT_H - 0.02, WAINSCOT_H + 0.06, this.trimMat, 0.08, inset + 0.02, split < WAINSCOT_H ? upper : lower);
-      place(s0, s1, 0, 0.14, this.baseMat, 0.06, inset + 0.01, lower);
+      // The Gallery runs from the hall cross-wall to the outer south wall.
+      // Stop face trim at the intersecting finished faces, not the collision lines.
+      const lo = galleryJoins && s0 === a ? a + t : s0;
+      const hi = galleryJoins && s1 === b ? b - 0.04 : s1;
+      for (const face of faces) {
+        place(lo, hi, 0.12, Math.min(WAINSCOT_H, split), this.wainscotMat, 0.04, face * inset, lower);
+        if (split < WAINSCOT_H) place(lo, hi, split, WAINSCOT_H, this.wainscotMat, 0.04, face * inset, upper);
+        place(lo, hi, WAINSCOT_H - 0.02, WAINSCOT_H + 0.06, this.trimMat, 0.08, face * (inset + 0.02), split < WAINSCOT_H ? upper : lower);
+        place(lo, hi, 0, 0.14, this.baseMat, 0.06, face * (inset + 0.01), lower);
+      }
     }
-    place(a, b, height - 0.18, height - 0.02, this.trimMat, 0.1, inset + 0.02, upper);
-    // Wall cap (visible from the dollhouse camera).
-    place(a - t, b + t, height, height + 0.08, this.capMat, t + 0.12, 0, upper);
+    for (const face of faces) {
+      place(galleryJoins ? a + t : a, galleryJoins ? b - 0.04 : b, height - 0.18, height - 0.02, this.trimMat, 0.1, face * (inset + 0.02), upper);
+    }
+    // Keep the full length capped even when the intersecting wall folds away.
+    const endOverhang = galleryJoins ? 0 : t;
+    place(a - endOverhang, b + endOverhang, height, height + 0.08, this.capMat, t + 0.12, 0, upper);
     // Finish each solid span, including opening heads/sills. A continuous
     // exterior skin or low cap would visually seal an otherwise passable arch.
     for (const [s0, s1] of doorSpans) {
-      place(s0, s1, split, split + 0.06, this.capMat, t + 0.1, 0, lower);
+      // Butt these caps into the adjacent low caps without coplanar overlap.
+      const capOverhang = 0.05;
+      const lo = galleryJoins && s0 === a ? a + t + capOverhang : s0;
+      const hi = galleryJoins && s1 === b ? b - capOverhang : s1;
+      place(lo, hi, split, split + 0.06, this.capMat, t + 2 * capOverhang, 0, lower);
     }
     const exterior = (s0: number, s1: number, y0: number, y1: number) => {
       place(s0, s1, y0, Math.min(y1, split), this.exteriorMat, 0.02, -(t / 2 + 0.01), lower);
       place(s0, s1, Math.max(y0, split), y1, this.exteriorMat, 0.02, -(t / 2 + 0.01), upper);
     };
-    for (const [s0, s1] of spans) exterior(s0, s1, 0, height);
-    for (const o of sorted) {
-      exterior(o.from, o.to, 0, o.bottom);
-      exterior(o.from, o.to, o.top, height);
+    if (!interior) {
+      for (const [s0, s1] of spans) exterior(s0, s1, 0, height);
+      for (const o of sorted) {
+        exterior(o.from, o.to, 0, o.bottom);
+        exterior(o.from, o.to, o.top, height);
+      }
     }
 
     // Window frames & glass; door frames.
     for (const o of sorted) {
+      if (interior && o.kind === 'arch') {
+        const casing = (s0: number, s1: number, y0: number, y1: number, parent: THREE.Group) => {
+          const len = s1 - s0;
+          const depth = t + 0.18;
+          const mid = (s0 + s1) / 2;
+          const trim = rbox(horizontal ? len : depth, y1 - y0, horizontal ? depth : len, 0.035, this.trimMat);
+          trim.position.set(horizontal ? mid : center, (y0 + y1) / 2, horizontal ? center : mid);
+          parent.add(trim);
+        };
+        const width = 0.18;
+        for (const [s0, s1] of [
+          [o.from - width, o.from],
+          [o.to, o.to + width],
+        ] as const) {
+          casing(s0, s1, o.bottom, split + 0.06, lower);
+          casing(s0, s1, split + 0.06, o.top + 0.04, upper);
+        }
+        casing(o.from - width, o.to + width, o.top, o.top + 0.15, upper);
+        for (const face of [-1, 1] as const) {
+          const sign = face < 0 ? o.signs?.negative : o.signs?.positive;
+          if (!sign) continue;
+          const plaque = campusSign(sign.title, sign.color, 1.65, 0.25);
+          const mid = (o.from + o.to) / 2;
+          const surface = center + face * (t / 2 + 0.025);
+          plaque.position.set(horizontal ? mid : surface, o.top + 0.295, horizontal ? surface : mid);
+          plaque.rotation.y = horizontal ? (face > 0 ? 0 : Math.PI) : (face * Math.PI) / 2;
+          upper.add(plaque);
+        }
+        continue;
+      }
       const target = o.kind === 'window' ? upper : o.top > split ? upper : lower;
       const fw = 0.1;
       const frameDepth = t + 0.08;
@@ -346,7 +400,7 @@ export class Structure {
   }
 
   /** Applies cut-away amounts from the camera's facing (0 = full wall, 1 = cut). */
-  updateCutaways(cameraForward: THREE.Vector3, dt: number, focus?: THREE.Vector3, camera?: THREE.Vector3): void {
+  updateCutaways(cameraForward: THREE.Vector3, dt: number, focus?: THREE.Vector3, camera?: THREE.Vector3, reducedMotion = false): void {
     const f = new THREE.Vector3(cameraForward.x, 0, cameraForward.z).normalize();
     for (const c of this.cutaways) {
       // The follow camera can remain in the hall after the learner crosses
@@ -354,15 +408,29 @@ export class Structure {
       // so the elevated phone camera does not look through the arch header.
       const nearNook =
         c.upper.name === 'west-upper' && focus !== undefined && focus.x < LAYOUT.hall.minX + 2 && focus.z > LAYOUT.nook.minZ && focus.z < LAYOUT.nook.maxZ;
-      // Interior walls must fold from either side, including during a doorway crossing.
+      let target = nearNook || f.dot(c.outward) < -0.3 ? 1 : 0;
+      // A partition should respond to the finite sightline, not every point
+      // on its infinite plane. Ease near the wall to hold a stable doorway view.
       if (c.partition && focus && camera) {
-        const { axis, center } = c.partition;
+        const { axis, center, from, to } = c.partition;
+        const along = axis === 'x' ? 'z' : 'x';
         const learner = focus[axis] - center;
-        c.upper.visible = Math.abs(learner) > 1.25 && learner * (camera[axis] - center) > 0;
-        continue;
+        const eye = camera[axis] - center;
+        const spanWeight = (p: number) => THREE.MathUtils.smoothstep(Math.min(p - from, to - p), -0.65, 0.25);
+        const near = spanWeight(focus[along]) * (1 - THREE.MathUtils.smoothstep(Math.abs(learner), 0.55, 1.8));
+        let blocking = 0;
+        if (learner * eye < 0) {
+          const crossing = THREE.MathUtils.lerp(focus[along], camera[along], learner / (learner - eye));
+          blocking = spanWeight(crossing) * THREE.MathUtils.smoothstep(Math.abs(eye), 0, 0.65) * THREE.MathUtils.smoothstep(Math.abs(learner), 0, 0.55);
+        }
+        target = near + (1 - near) * blocking;
       }
-      const target = nearNook || f.dot(c.outward) < -0.3 ? 1 : 0;
-      c.amount += (target - c.amount) * Math.min(1, dt * 6);
+      if (c.partition) {
+        const speed = target > c.amount ? 15 : 7;
+        c.amount = reducedMotion ? target : THREE.MathUtils.lerp(c.amount, target, 1 - Math.exp(-dt * speed));
+      } else {
+        c.amount += (target - c.amount) * Math.min(1, dt * 6);
+      }
       const s = 1 - c.amount;
       c.upper.visible = s > 0.02;
       // Fold the upper wall down onto the wainscot cap for a soft transition.

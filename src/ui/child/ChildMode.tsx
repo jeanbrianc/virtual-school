@@ -63,7 +63,7 @@ import { KeyboardFlow } from './flows/KeyboardFlow';
 import { recordKeyboardTrail } from '../../services/keyboardService';
 import { HootFlow } from './flows/HootFlow';
 import { WeatherFlow } from './flows/WeatherFlow';
-import { weatherSpeech } from '../../voice/weatherSpeech';
+import { useWeatherSpeech } from './useWeatherSpeech';
 import { recordWeatherLesson } from '../../services/weatherService';
 import { LessonFlow } from './flows/LessonFlow';
 import { BASE_TEN_ID } from '../../domain/lessons/baseTen';
@@ -234,10 +234,7 @@ export function ChildMode({ childId }: { childId: string }) {
     [services.speechOut, readAloud, naturalVoices],
   );
 
-  const skySpeech = useMemo(
-    () => weatherSpeech(services.speechOut, readAloud, household?.settings.audio.muted ?? false, household?.settings.audio.voice ?? 1),
-    [services.speechOut, readAloud, household?.settings.audio.muted, household?.settings.audio.voice],
-  );
+  const skySpeech = useWeatherSpeech(services.speechOut, readAloud, household?.settings.audio.muted ?? false, household?.settings.audio.voice ?? 1);
 
   // ── Talking to teachers (speech-to-text + conversation) ─────────────────
   // The microphone shows whenever talking isn't off. Her first tap does the
@@ -808,12 +805,19 @@ export function ChildMode({ childId }: { childId: string }) {
   const finishLesson = useCallback(
     async (teacher: TeacherId, run: LessonRun, transcript: TranscriptLine[], startedAt: string, parentNotes: string[] = []) => {
       const game = gameRef.current;
-      if (!game || busy) return;
+      if (!game || busy) throw new Error('The lesson is not ready to save.');
       setBusy(true);
-      setOverlay(null);
       game.setInputEnabled(false);
+      let res: Awaited<ReturnType<typeof recordLesson>>;
       try {
-        const res = await recordLesson(ctx, childId, run, startedAt, transcript, parentNotes);
+        res = await recordLesson(ctx, childId, run, startedAt, transcript, parentNotes);
+      } catch (err) {
+        setBusy(false);
+        throw err;
+      }
+      if (gameRef.current !== game) return;
+      setOverlay(null);
+      try {
         const fresh = await reload();
         await game.releaseCamera();
         game.cheer(teacher);
@@ -842,7 +846,7 @@ export function ChildMode({ childId }: { childId: string }) {
       } catch (err) {
         console.error(err);
         game.setInputEnabled(true);
-        await game.releaseCamera();
+        await game.releaseCamera().catch(console.error);
       } finally {
         setBusy(false);
       }
@@ -1196,7 +1200,23 @@ export function ChildMode({ childId }: { childId: string }) {
             <LessonFlow
               key={`${overlay.teacher}:${overlay.lessonId}`}
               {...(teacherActivities(overlay.teacher).length > 1
-                ? { onChooseActivity: () => setOverlay({ kind: 'activities', teacher: overlay.teacher, returnTo: overlay }) }
+                ? {
+                    onChooseActivity: async (transcript, startedAt, notes) => {
+                      if (notes.length) {
+                        await recordConversation(
+                          ctx,
+                          childId,
+                          overlay.teacher,
+                          'talk',
+                          startedAt,
+                          transcript,
+                          `Visited ${TEACHERS[overlay.teacher].name}`,
+                          notes,
+                        );
+                      }
+                      setOverlay((current) => (current === overlay ? { kind: 'activities', teacher: overlay.teacher, returnTo: overlay } : current));
+                    },
+                  }
                 : {})}
               teacher={overlay.teacher}
               lesson={getLesson(overlay.lessonId)!}
@@ -1209,9 +1229,13 @@ export function ChildMode({ childId }: { childId: string }) {
               playSfx={(n) => audio.play(n)}
               onSaveContinue={async (run, t, s, notes) => {
                 await recordLesson(ctx, childId, run, s, t, notes);
-                await reload();
+                try {
+                  await reload();
+                } catch (err) {
+                  console.error(err);
+                }
               }}
-              onComplete={(run, t, s, notes) => void finishLesson(overlay.teacher, run, t, s, notes)}
+              onComplete={(run, t, s, notes) => finishLesson(overlay.teacher, run, t, s, notes)}
               onClose={(t, s, notes) => void endConversation(overlay.teacher, 'chat', t, s, `Visited ${TEACHERS[overlay.teacher].name}`, notes)}
               talk={talkKit}
             />
