@@ -1062,7 +1062,23 @@ export function ChildMode({ childId }: { childId: string }) {
             <LessonFlow
               key={`${overlay.teacher}:${overlay.lessonId}`}
               {...(teacherActivities(overlay.teacher).length > 1
-                ? { onChooseActivity: () => setOverlay({ kind: 'activities', teacher: overlay.teacher, returnTo: overlay }) }
+                ? {
+                    onChooseActivity: async (transcript, startedAt, notes) => {
+                      if (notes.length) {
+                        await recordConversation(
+                          ctx,
+                          childId,
+                          overlay.teacher,
+                          'talk',
+                          startedAt,
+                          transcript,
+                          `Visited ${TEACHERS[overlay.teacher].name}`,
+                          notes,
+                        );
+                      }
+                      setOverlay((current) => (current === overlay ? { kind: 'activities', teacher: overlay.teacher, returnTo: overlay } : current));
+                    },
+                  }
                 : {})}
               teacher={overlay.teacher}
               lesson={getLesson(overlay.lessonId)!}
