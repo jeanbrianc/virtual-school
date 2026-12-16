@@ -26,8 +26,8 @@ import { createTeacher } from '../../src/engine/characters/teachers';
 function permutations(ids: string[]): string[][] {
   return ids.length ? ids.flatMap((id) => permutations(ids.filter((other) => other !== id)).map((rest) => [id, ...rest])) : [[]];
 }
-function finished(size: RoutineSize = 2) {
-  const run = new RoutineRun('sample', size, 7);
+function finished(size: RoutineSize = 2, childId = 'sample') {
+  const run = new RoutineRun(childId, size, 7);
   while (!run.complete) {
     run.noteModality('touch');
     run.submit(modelRoutineOrder(run.current!));
@@ -219,17 +219,23 @@ it('routine completion and exact evidence sync through the existing protocol wit
   const a = new SyncingDatabase(new MemoryDatabase(TABLES), 'sample-device');
   const b = new SyncingDatabase(new MemoryDatabase(TABLES), 'sample-phone');
   ctx.repos = new Repositories(a);
-  const run = finished(4);
-  const saved = await recordRoutine(ctx, 'sample', run);
+  const childId = 'child_00000000-0000-4000-8000-000000000001';
+  const run = finished(4, childId);
+  assert.match(run.id, /^routine_[0-9a-f-]{36}$/);
+  const saved = await recordRoutine(ctx, childId, run);
+  assert.equal((await recordRoutine(ctx, childId, run)).id, saved.id);
   const changes = await Promise.all(
     (await a.outbox()).map(async (row) => ({ table: row.table, id: row.id, mod: row.mod, data: shareable(row.table, await a.table(row.table).get(row.id)) })),
   );
   assert.ok(changes.every(validChange));
+  const evidence = changes.filter((change) => change.table === 'evidence');
+  assert.equal(new Set(evidence.map((change) => change.id)).size, 4);
   await b.applyRemote(changes);
   await b.applyRemote(changes);
   const repos = new Repositories(b);
   assert.equal(await repos.lessonAttempts.count(), 1);
   assert.equal(await repos.evidence.count(), 4);
+  assert.deepEqual(new Set((await repos.forChild(repos.evidence, childId)).map((entry) => entry.skillId)), new Set(ROUTINE_SKILLS));
   assert.equal((await repos.lessonAttempts.get(saved.id))!.teacherId, 'tavi');
   assert.equal((await repos.forChild(repos.evidence, 'sample-sibling')).length, 0);
   const skipped = new RoutineRun('sample', 2, 2);
