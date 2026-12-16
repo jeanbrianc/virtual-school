@@ -63,7 +63,7 @@ import { KeyboardFlow } from './flows/KeyboardFlow';
 import { recordKeyboardTrail } from '../../services/keyboardService';
 import { HootFlow } from './flows/HootFlow';
 import { WeatherFlow } from './flows/WeatherFlow';
-import { weatherSpeech } from '../../voice/weatherSpeech';
+import { useWeatherSpeech } from './useWeatherSpeech';
 import { recordWeatherLesson } from '../../services/weatherService';
 import { LessonFlow } from './flows/LessonFlow';
 import { BASE_TEN_ID } from '../../domain/lessons/baseTen';
@@ -234,10 +234,7 @@ export function ChildMode({ childId }: { childId: string }) {
     [services.speechOut, readAloud, naturalVoices],
   );
 
-  const skySpeech = useMemo(
-    () => weatherSpeech(services.speechOut, readAloud, household?.settings.audio.muted ?? false, household?.settings.audio.voice ?? 1),
-    [services.speechOut, readAloud, household?.settings.audio.muted, household?.settings.audio.voice],
-  );
+  const skySpeech = useWeatherSpeech(services.speechOut, readAloud, household?.settings.audio.muted ?? false, household?.settings.audio.voice ?? 1);
 
   // ── Talking to teachers (speech-to-text + conversation) ─────────────────
   // The microphone shows whenever talking isn't off. Her first tap does the
