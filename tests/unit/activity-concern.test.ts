@@ -14,7 +14,10 @@ Object.assign(globalThis, {
   document: { createElement: () => ({ getContext: () => null }) },
 });
 
-for (const [teacher, lessonId] of [['digit', 'moon-rocks'], ['pippa', 'patterns-shapes']] as const) {
+for (const [teacher, lessonId] of [
+  ['digit', 'moon-rocks'],
+  ['pippa', 'patterns-shapes'],
+] as const) {
   test(`${teacher} activity switching waits for an intro concern to save and retries on failure`, async (t) => {
     const { ctx } = makeContext();
     let opened = 0;
