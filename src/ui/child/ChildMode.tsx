@@ -735,12 +735,19 @@ export function ChildMode({ childId }: { childId: string }) {
   const finishLesson = useCallback(
     async (teacher: TeacherId, run: LessonRun, transcript: TranscriptLine[], startedAt: string, parentNotes: string[] = []) => {
       const game = gameRef.current;
-      if (!game || busy) return;
+      if (!game || busy) throw new Error('The lesson is not ready to save.');
       setBusy(true);
-      setOverlay(null);
       game.setInputEnabled(false);
+      let res: Awaited<ReturnType<typeof recordLesson>>;
       try {
-        const res = await recordLesson(ctx, childId, run, startedAt, transcript, parentNotes);
+        res = await recordLesson(ctx, childId, run, startedAt, transcript, parentNotes);
+      } catch (err) {
+        setBusy(false);
+        throw err;
+      }
+      if (gameRef.current !== game) return;
+      setOverlay(null);
+      try {
         const fresh = await reload();
         await game.releaseCamera();
         game.cheer(teacher);
@@ -757,9 +764,11 @@ export function ChildMode({ childId }: { childId: string }) {
               icon: TEACHER_REGISTRY[teacher].celebration.icon,
               title: lesson.completeTitle,
               message:
-                teacher === 'digit'
-                  ? `You helped Digit on another moon mission. ${fresh && fresh.world.rocketStage >= 3 ? 'The rocket is almost ready!' : 'The rocket grew a little more!'}`
-                  : TEACHER_REGISTRY[teacher].celebration.message,
+                lesson.id === 'life-cycle'
+                  ? 'You explored life-cycle pictures. Try noticing changes in a real plant with a grown-up. Aquarium friends celebrate visits, not science proficiency.'
+                  : teacher === 'digit'
+                    ? `You helped Digit on another moon mission. ${fresh && fresh.world.rocketStage >= 3 ? 'The rocket is almost ready!' : 'The rocket grew a little more!'}`
+                    : TEACHER_REGISTRY[teacher].celebration.message,
             },
             ...res.outcome.newRewards.map(rewardToCelebration),
           ],
@@ -767,7 +776,7 @@ export function ChildMode({ childId }: { childId: string }) {
       } catch (err) {
         console.error(err);
         game.setInputEnabled(true);
-        await game.releaseCamera();
+        await game.releaseCamera().catch(console.error);
       } finally {
         setBusy(false);
       }
@@ -1057,9 +1066,13 @@ export function ChildMode({ childId }: { childId: string }) {
               playSfx={(n) => audio.play(n)}
               onSaveContinue={async (run, t, s, notes) => {
                 await recordLesson(ctx, childId, run, s, t, notes);
-                await reload();
+                try {
+                  await reload();
+                } catch (err) {
+                  console.error(err);
+                }
               }}
-              onComplete={(run, t, s, notes) => void finishLesson(overlay.teacher, run, t, s, notes)}
+              onComplete={(run, t, s, notes) => finishLesson(overlay.teacher, run, t, s, notes)}
               onClose={(t, s, notes) => void endConversation(overlay.teacher, 'chat', t, s, `Visited ${TEACHERS[overlay.teacher].name}`, notes)}
               talk={talkKit}
             />
