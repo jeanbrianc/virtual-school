@@ -127,6 +127,45 @@ test('failed saves keep the stable completion ID; replay is unavailable until sa
   assert.equal(ids[0], ids[1]);
   assert.equal(h.button('Play again').props.disabled, false);
 });
+test('repeating the same picture position does not earn both guided and independent credit', async (t) => {
+  const h = await harness(t);
+  const second = () => h.tree.root.findAllByType('button').filter((b) => b.props['data-testid']?.startsWith('rhythm-choice-'))[1]!;
+  await h.click('Choose matching pictures');
+  await h.click('Try together');
+  await act(async () => second().props.onClick());
+  await h.click('Explore a fresh pattern');
+  await h.click('Try this pattern');
+  await act(async () => second().props.onClick());
+  await h.click('Finish visit');
+  await h.click('Save visit');
+  assert.deepEqual(
+    h.saves[0]!.trials.map(({ outcome }) => outcome),
+    ['matched', 'explored'],
+  );
+});
+
+test('copy scoring measures input intervals even when only one dispatch is delayed', async (t) => {
+  const h = await harness(t);
+  let now = 1000;
+  t.mock.method(performance, 'now', () => now);
+  await h.click('Tap a rhythm');
+  await h.click('Skip warm-up');
+  await h.click('Play / watch pattern');
+  await h.click('Try together');
+  const tap = async (timeStamp: number) =>
+    await act(async () => h.tree.root.findByProps({ 'data-testid': 'rhythm-tap' }).props.onClick({ detail: 1, timeStamp }));
+  await tap(1000);
+  now = 2300;
+  await tap(2100);
+  await h.click('Explore a fresh pattern');
+  await h.click('Play / watch pattern');
+  await h.click('Try this pattern');
+  await h.click('Skip this pattern');
+  await h.click('Finish visit');
+  await h.click('Save visit');
+  assert.equal(h.saves[0]!.trials[0]!.outcome, 'matched');
+});
+
 test('native keyboard repeat/modified input cannot inflate a copy attempt', async (t) => {
   const h = await harness(t);
   await h.click('Tap a rhythm');
