@@ -83,6 +83,8 @@ export function LessonFlow(props: LessonFlowProps) {
     setBusyState(value);
   };
   const submitted = useRef(false);
+  // Keep the conversation privacy latch and note history; only suppress notes already saved.
+  const savedConcernCount = useRef(0);
   const [saving, setSaving] = useState(false);
   const choosingActivity = useRef(false);
   const [activityError, setActivityError] = useState(false);
@@ -116,6 +118,7 @@ export function LessonFlow(props: LessonFlowProps) {
     transcript: () => transcript.current,
     log,
   });
+  const unsavedConcerns = () => talk.notes.slice(savedConcernCount.current);
 
   /** She said something before the lesson: start, leave, or just chat. */
   const tell = async (text: string, via: 'voice' | 'typed') => {
@@ -144,7 +147,7 @@ export function LessonFlow(props: LessonFlowProps) {
     active.current = false;
     timers.current.forEach(window.clearTimeout);
     busyRef.current = true;
-    props.onClose(transcript.current, startedAt.current, talk.notes);
+    props.onClose(transcript.current, startedAt.current, unsavedConcerns());
   };
 
   const chooseActivity = async () => {
@@ -153,7 +156,7 @@ export function LessonFlow(props: LessonFlowProps) {
     setSaving(true);
     setActivityError(false);
     try {
-      await props.onChooseActivity([...transcript.current], startedAt.current, [...talk.notes]);
+      await props.onChooseActivity([...transcript.current], startedAt.current, unsavedConcerns());
     } catch {
       setActivityError(true);
     } finally {
@@ -548,8 +551,12 @@ export function LessonFlow(props: LessonFlowProps) {
                 submitted.current = true;
                 setSaving(true);
                 try {
-                  await props.onSaveContinue(run, transcript.current, startedAt.current, talk.notes);
-                  if (active.current) talk.reset();
+                  const concernCount = talk.notes.length;
+                  await props.onSaveContinue(run, transcript.current, startedAt.current, unsavedConcerns());
+                  if (active.current) {
+                    savedConcernCount.current = concernCount;
+                    talk.reset();
+                  }
                 } catch {
                   say('Let’s try saving that again.');
                   return;
@@ -576,7 +583,7 @@ export function LessonFlow(props: LessonFlowProps) {
               submitted.current = true;
               setSaving(true);
               try {
-                if (run) await props.onComplete(run, transcript.current, startedAt.current, talk.notes);
+                if (run) await props.onComplete(run, transcript.current, startedAt.current, unsavedConcerns());
               } catch {
                 if (active.current) {
                   submitted.current = false;
