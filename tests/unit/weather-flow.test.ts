@@ -6,6 +6,8 @@ import { WeatherFlow, type WeatherFlowProps } from '../../src/ui/child/flows/Wea
 import { Choices, DialogueShell } from '../../src/ui/child/DialogueShell';
 import { WeatherStage } from '../../src/ui/child/lesson/WeatherPicture';
 import type { WeatherRun } from '../../src/domain/lessons/weather';
+import { silentOutput } from '../../src/voice/SpeechService';
+import { useWeatherSpeech } from '../../src/ui/child/useWeatherSpeech';
 const events = new Map<string, () => void>();
 Object.assign(globalThis, {
   IS_REACT_ACT_ENVIRONMENT: true,
@@ -16,6 +18,50 @@ Object.assign(globalThis, {
   },
   document: { createElement: () => ({ getContext: () => null }) },
 });
+test('weather controls become available when a local voice appears without a settings change', async () => {
+  let listener: (() => void) | undefined;
+  let loaded = false;
+  const output = {
+    ...silentOutput,
+    available: true,
+    onVoicesChanged(callback: () => void) {
+      listener = callback;
+      return () => {
+        listener = undefined;
+      };
+    },
+    voiceFor: () => (loaded ? { name: 'Sample local', lang: 'en-US', isDefault: true } : undefined),
+  };
+  function Weather() {
+    const speech = useWeatherSpeech(output, false, false, 0.5);
+    return createElement(WeatherFlow, {
+      childId: 'sample',
+      speech,
+      onSave: async () => {},
+      onClose() {},
+      onChooseActivity() {},
+    });
+  }
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(createElement(Weather));
+  });
+  const canSpeak = () => tree.root.findByType(DialogueShell).props.speech.canSpeak;
+  assert.equal(canSpeak(), false);
+  await act(async () => {
+    loaded = true;
+    listener?.();
+  });
+  assert.equal(canSpeak(), true);
+  await act(async () => {
+    loaded = false;
+    listener?.();
+  });
+  assert.equal(canSpeak(), false);
+  await act(async () => tree.unmount());
+  assert.equal(listener, undefined);
+});
+
 async function harness(t: TestContext, overrides: Partial<WeatherFlowProps> = {}) {
   const saves: WeatherRun[] = [];
   let closes = 0,
