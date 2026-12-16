@@ -32,7 +32,7 @@ async function harness(t: TestContext, overrides: Partial<LessonFlowProps> = {})
     onSaveContinue: async (run) => {
       saves.push(run.id);
     },
-    onComplete: (run) => {
+    onComplete: async (run) => {
       saves.push(run.id);
     },
     onClose: () => {

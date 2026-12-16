@@ -128,6 +128,19 @@ async function screenshot(page: Page, info: TestInfo, name: string) {
   await info.attach(name, { path, contentType: 'image/png' });
 }
 
+test('a same-document learner switch discards the prior learner’s unsaved lesson', async ({ page, context }, info) => {
+  await loadSample(page);
+  await context.setOffline(true);
+  await openLab(page, info);
+  for (let round = 0; round < 4; round++) await solveRound(page, info, round);
+  await page.evaluate(() => {
+    window.location.hash = '#/school/child_georgia';
+  });
+  await expect(page.getByText('Sample sibling', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('choice-yay')).toHaveCount(0);
+  expect((await records(page)).lessons).toHaveLength(0);
+});
+
 test('offline matching, explicit challenge, repeated saves and reload preserve narrow child-scoped records', async ({ page, context }, info) => {
   await loadSample(page);
   await context.setOffline(true);

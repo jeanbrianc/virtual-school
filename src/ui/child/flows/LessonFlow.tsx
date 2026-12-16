@@ -29,11 +29,11 @@ export interface LessonFlowProps {
   firstMeeting: boolean;
   lastSummary?: string;
   /** Available only before this run begins. */
-  onChooseActivity?: () => void;
+  onChooseActivity?: (transcript: TranscriptLine[], startedAt: string, parentNotes: string[]) => void | Promise<void>;
   speech: Speech;
   playSfx: (name: 'correct' | 'tryAgain' | 'click' | 'sparkle' | 'splash' | 'plop') => void;
   onSaveContinue?: (run: LessonRun, transcript: TranscriptLine[], startedAt: string, parentNotes: string[]) => Promise<void>;
-  onComplete: (run: LessonRun, transcript: TranscriptLine[], startedAt: string, parentNotes: string[]) => void;
+  onComplete: (run: LessonRun, transcript: TranscriptLine[], startedAt: string, parentNotes: string[]) => Promise<void>;
   onClose: (transcript: TranscriptLine[], startedAt: string, parentNotes: string[]) => void;
   /** Microphone and conversation service for chatting before the lesson. */
   talk: TalkKit;
@@ -84,6 +84,8 @@ export function LessonFlow(props: LessonFlowProps) {
   };
   const submitted = useRef(false);
   const [saving, setSaving] = useState(false);
+  const choosingActivity = useRef(false);
+  const [activityError, setActivityError] = useState(false);
   const timers = useRef<number[]>([]);
   const later = (fn: () => void, delay: number) => {
     timers.current.push(window.setTimeout(fn, delay));
@@ -117,6 +119,7 @@ export function LessonFlow(props: LessonFlowProps) {
 
   /** She said something before the lesson: start, leave, or just chat. */
   const tell = async (text: string, via: 'voice' | 'typed') => {
+    if (choosingActivity.current) return;
     if (START_WORDS.test(text.trim())) {
       log('child', text, via);
       start();
@@ -137,6 +140,7 @@ export function LessonFlow(props: LessonFlowProps) {
   }, []);
 
   const close = () => {
+    if (choosingActivity.current) return;
     if (!active.current || saving) return;
     active.current = false;
     timers.current.forEach(window.clearTimeout);
@@ -145,6 +149,7 @@ export function LessonFlow(props: LessonFlowProps) {
   };
 
   const start = (chosenTier?: number) => {
+    if (choosingActivity.current) return;
     if (!active.current) return;
     runRef.current = new LessonRun(lesson, lesson.id === 'patterns-shapes' || childPaced ? (chosenTier ?? 0) : props.startTier, seed.current);
     setShowModel(false);
@@ -260,6 +265,21 @@ export function LessonFlow(props: LessonFlowProps) {
     }, 2200);
   };
 
+  const chooseActivity = async () => {
+    if (!props.onChooseActivity || choosingActivity.current || talk.thinking) return;
+    choosingActivity.current = true;
+    setSaving(true);
+    setActivityError(false);
+    try {
+      await props.onChooseActivity([...transcript.current], startedAt.current, [...talk.notes]);
+    } catch {
+      setActivityError(true);
+    } finally {
+      choosingActivity.current = false;
+      setSaving(false);
+    }
+  };
+
   const run = runRef.current;
   const problem = shownProblem;
 
@@ -295,11 +315,18 @@ export function LessonFlow(props: LessonFlowProps) {
             }}
           />
           {props.onChooseActivity && (
-            <button type="button" className="btn" onClick={props.onChooseActivity} data-testid="choose-teacher-activity">
+            <button
+              type="button"
+              className="btn"
+              disabled={saving || talk.thinking}
+              onClick={() => void chooseActivity()}
+              data-testid="choose-teacher-activity"
+            >
               Choose an activity
             </button>
           )}
-          <TalkBar kit={props.talk} teacherName={TEACHERS[teacher].name} busy={talk.thinking} onSay={(t, via) => void tell(t, via)} />
+          {activityError && <p role="alert">I couldn’t save your note for a grown-up. Try choosing an activity again.</p>}
+          <TalkBar kit={props.talk} teacherName={TEACHERS[teacher].name} busy={saving || talk.thinking} onSay={(t, via) => void tell(t, via)} />
         </>
       )}
       {phase === 'play' && problem && (
@@ -523,6 +550,7 @@ export function LessonFlow(props: LessonFlowProps) {
                 setSaving(true);
                 try {
                   await props.onSaveContinue(run, transcript.current, startedAt.current, talk.notes);
+                  if (active.current) talk.reset();
                 } catch {
                   say('Let’s try saving that again.');
                   return;
@@ -548,7 +576,15 @@ export function LessonFlow(props: LessonFlowProps) {
               playSfx('click');
               submitted.current = true;
               setSaving(true);
-              if (run) props.onComplete(run, transcript.current, startedAt.current, talk.notes);
+              try {
+                if (run) await props.onComplete(run, transcript.current, startedAt.current, talk.notes);
+              } catch {
+                if (active.current) {
+                  submitted.current = false;
+                  setSaving(false);
+                  say('Let’s try saving that again.');
+                }
+              }
             }}
           />
         </div>

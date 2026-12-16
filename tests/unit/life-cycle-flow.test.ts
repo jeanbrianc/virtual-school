@@ -5,6 +5,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { lifeCycleLesson } from '../../src/domain/lessons/lifeCycle';
 import { Choices, DialogueShell } from '../../src/ui/child/DialogueShell';
 import { LessonFlow, type LessonFlowProps } from '../../src/ui/child/flows/LessonFlow';
+import { TalkBar } from '../../src/ui/child/Talk';
 import { LifeCycleStage } from '../../src/ui/child/lesson/LifeCyclePicture';
 
 Object.assign(globalThis, {
@@ -32,7 +33,7 @@ async function harness(t: TestContext, overrides: Partial<LessonFlowProps> = {})
     onSaveContinue: async (run) => {
       saves.push(run.id);
     },
-    onComplete: (run) => {
+    onComplete: async (run) => {
       saves.push(run.id);
     },
     onClose: () => {
@@ -140,6 +141,45 @@ test('failed replay save keeps completed work available for retry', async (t) =>
   await h.pick('replay');
   assert.equal(tries, 2);
   assert.equal(h.tree.root.findByType(LifeCycleStage).props.next, false);
+});
+
+test('failed final save retries the same completed run', async (t) => {
+  const ids: string[] = [];
+  const h = await harness(t, {
+    onComplete: async (run) => {
+      ids.push(run.id);
+      if (ids.length === 1) throw new Error('Sample temporary write failure');
+    },
+  });
+  await h.pick('go');
+  await h.complete();
+  await h.pick('yay');
+  assert.match(h.tree.root.findByType(DialogueShell).props.line, /try saving/);
+  await h.pick('yay');
+  assert.equal(ids.length, 2);
+  assert.equal(ids[0], ids[1]);
+});
+
+test('replay retires a concern only after the first run is saved', async (t) => {
+  const notesByWrite: string[][] = [];
+  const h = await harness(t, {
+    onSaveContinue: async (_run, _transcript, _started, notes) => {
+      notesByWrite.push([...notes]);
+      if (notesByWrite.length === 1) throw new Error('Sample temporary write failure');
+    },
+  });
+  const concern = 'Sample concern';
+  const bar = h.tree.root.findByType(TalkBar);
+  const kit = bar.props.kit as LessonFlowProps['talk'];
+  kit.chat.respond = async () => ({ reply: 'Sample reply', intent: 'share', finished: null, source: 'local', parentNote: concern });
+  await act(async () => bar.props.onSay(concern, 'typed'));
+  await h.pick('go');
+  await h.complete();
+  await h.pick('replay');
+  await h.pick('replay');
+  await h.complete();
+  await h.pick('replay');
+  assert.deepEqual(notesByWrite, [[concern], [concern], []]);
 });
 
 test('life-cycle feedback is child-paced and Next picture advances only once', async (t) => {
