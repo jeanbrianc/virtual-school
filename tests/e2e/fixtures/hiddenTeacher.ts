@@ -11,6 +11,7 @@ type Scene = {
   busy: boolean;
   availableInteractables(): string[];
   interactById(id: string): void;
+  teleport(x: number, z: number): void;
   player: { position: Vector3; isWalkingPath: boolean };
   rig: { yaw: number; camera: PerspectiveCamera; inCinematic: boolean; snapTo(position: Vector3): void };
   renderer: { info: { render: { frame: number } } };
@@ -78,47 +79,47 @@ export function hiddenTeacherTests(id: 'milo' | 'tavi') {
     expect(await page.evaluate(() => window.__izzy!.explored())).toEqual(explored);
     expect(await savedState(page)).toEqual(before);
 
-    // Aim the ordinary camera at the former teacher's floor position, then use real input.
-    // Approach Milo through the main hall, clear of the new west partition at x = -5.25.
-    const points =
-      id === 'milo'
-        ? [{ x: -4.55, z: 6.8 }, { x: -4.55, z: 3.3 }, { x: -4.55, z: 0 }, { x: -4.55, z: -3 }, { x: -4.55, z: -5.8 }, TEACHER_REGISTRY[id].scene]
-        : [TEACHER_REGISTRY[id].scene];
-    for (const point of points) {
-      const initial = await page.evaluate(({ x, z }) => {
+    // Set up outside the former position so the real input tests that floor,
+    // not whether a distant click passes through an unrelated activity.
+    const point = TEACHER_REGISTRY[id].scene;
+    const initial = await page.evaluate(
+      ({ x, z, teacher }) => {
         const game = window.__izzy!.game() as unknown as Scene;
+        if (teacher === 'milo') game.teleport(x, z + 1.8);
         game.rig.yaw = Math.atan2(game.player.position.x - x, game.player.position.z - z);
         game.rig.snapTo(game.player.position);
-        return { frame: game.renderer.info.render.frame, x: game.player.position.x, z: game.player.position.z };
-      }, point);
-      await page.waitForFunction((frame) => (window.__izzy!.game() as unknown as Scene).renderer.info.render.frame > frame, initial.frame);
-      const target = await page.evaluate(({ x, z }) => {
-        const game = window.__izzy!.game() as unknown as Scene;
-        const projected = game.player.position.clone().set(x, 0, z).project(game.rig.camera);
-        const canvas = document.querySelector('canvas.game-canvas')!;
-        const rect = canvas.getBoundingClientRect();
-        const screen = { x: rect.left + ((projected.x + 1) * rect.width) / 2, y: rect.top + ((1 - projected.y) * rect.height) / 2 };
-        return {
-          ...screen,
-          onCanvas: document.elementFromPoint(screen.x, screen.y) === canvas,
-          picked: game.interaction.pick(projected, game.rig.camera)?.id ?? null,
-        };
-      }, point);
-      expect(target.onCanvas).toBe(true);
-      expect(target.picked).toBeNull();
-      if (info.project.name === 'phone') await page.touchscreen.tap(target.x, target.y);
-      else await page.mouse.click(target.x, target.y);
-      await expect
-        .poll(
-          () =>
-            page.evaluate(({ x, z }) => {
-              const position = (window.__izzy!.game() as unknown as Scene).player.position;
-              return Math.hypot(position.x - x, position.z - z);
-            }, point),
-          { timeout: 90_000 },
-        )
-        .toBeLessThan(0.5);
-    }
+        return { frame: game.renderer.info.render.frame, distance: Math.hypot(game.player.position.x - x, game.player.position.z - z) };
+      },
+      { x: point.x, z: point.z, teacher: id },
+    );
+    expect(initial.distance).toBeGreaterThan(1);
+    await page.waitForFunction((frame) => (window.__izzy!.game() as unknown as Scene).renderer.info.render.frame > frame, initial.frame);
+    const target = await page.evaluate(({ x, z }) => {
+      const game = window.__izzy!.game() as unknown as Scene;
+      const projected = game.player.position.clone().set(x, 0, z).project(game.rig.camera);
+      const canvas = document.querySelector('canvas.game-canvas')!;
+      const rect = canvas.getBoundingClientRect();
+      const screen = { x: rect.left + ((projected.x + 1) * rect.width) / 2, y: rect.top + ((1 - projected.y) * rect.height) / 2 };
+      return {
+        ...screen,
+        onCanvas: document.elementFromPoint(screen.x, screen.y) === canvas,
+        picked: game.interaction.pick(projected, game.rig.camera)?.id ?? null,
+      };
+    }, point);
+    expect(target.onCanvas).toBe(true);
+    expect(target.picked).toBeNull();
+    if (info.project.name === 'phone') await page.touchscreen.tap(target.x, target.y);
+    else await page.mouse.click(target.x, target.y);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(({ x, z }) => {
+            const position = (window.__izzy!.game() as unknown as Scene).player.position;
+            return Math.hypot(position.x - x, position.z - z);
+          }, point),
+        { timeout: 90_000 },
+      )
+      .toBeLessThan(0.5);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect((await page.getByTestId('interact-prompt').allTextContents()).join(' ')).not.toMatch(/Milo|Tavi/);
     expect(await savedState(page)).toEqual(before);
