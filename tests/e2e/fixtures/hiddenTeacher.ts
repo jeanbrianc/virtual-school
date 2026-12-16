@@ -61,7 +61,7 @@ export function hiddenTeacherTests(id: 'milo' | 'tavi') {
         })),
       };
     });
-    expect(state.teachers).toEqual(['hoot', 'digit', 'pippa', 'nova']);
+    expect(state.teachers).toEqual(['hoot', 'digit', 'pippa', 'nova', 'mira']);
     for (const hidden of ['milo', 'tavi']) {
       expect(state.available).not.toContain(hidden);
       expect(state.definitions).not.toContain(hidden);
