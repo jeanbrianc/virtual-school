@@ -27,7 +27,7 @@ export interface LessonFlowProps {
   firstMeeting: boolean;
   lastSummary?: string;
   /** Available only before this run begins. */
-  onChooseActivity?: () => void;
+  onChooseActivity?: (transcript: TranscriptLine[], startedAt: string, parentNotes: string[]) => void | Promise<void>;
   speech: Speech;
   playSfx: (name: 'correct' | 'tryAgain' | 'click' | 'sparkle' | 'splash' | 'plop') => void;
   onSaveContinue?: (run: LessonRun, transcript: TranscriptLine[], startedAt: string, parentNotes: string[]) => Promise<void>;
@@ -75,6 +75,8 @@ export function LessonFlow(props: LessonFlowProps) {
   };
   const submitted = useRef(false);
   const [saving, setSaving] = useState(false);
+  const choosingActivity = useRef(false);
+  const [activityError, setActivityError] = useState(false);
   const timers = useRef<number[]>([]);
   const later = (fn: () => void, delay: number) => {
     timers.current.push(window.setTimeout(fn, delay));
@@ -101,6 +103,7 @@ export function LessonFlow(props: LessonFlowProps) {
 
   /** She said something before the lesson: start, leave, or just chat. */
   const tell = async (text: string, via: 'voice' | 'typed') => {
+    if (choosingActivity.current) return;
     if (START_WORDS.test(text.trim())) {
       log('child', text, via);
       start();
@@ -120,9 +123,27 @@ export function LessonFlow(props: LessonFlowProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const close = () => props.onClose(transcript.current, startedAt.current, talk.notes);
+  const close = () => {
+    if (!choosingActivity.current) props.onClose(transcript.current, startedAt.current, talk.notes);
+  };
+
+  const chooseActivity = async () => {
+    if (!props.onChooseActivity || choosingActivity.current || talk.thinking) return;
+    choosingActivity.current = true;
+    setSaving(true);
+    setActivityError(false);
+    try {
+      await props.onChooseActivity([...transcript.current], startedAt.current, [...talk.notes]);
+    } catch {
+      setActivityError(true);
+    } finally {
+      choosingActivity.current = false;
+      setSaving(false);
+    }
+  };
 
   const start = (chosenTier?: number) => {
+    if (choosingActivity.current) return;
     runRef.current = new LessonRun(lesson, lesson.id === 'patterns-shapes' ? (chosenTier ?? 0) : props.startTier, seed.current);
     setPhase('play');
     const p = runRef.current.currentProblem();
@@ -244,11 +265,18 @@ export function LessonFlow(props: LessonFlowProps) {
             }}
           />
           {props.onChooseActivity && (
-            <button type="button" className="btn" onClick={props.onChooseActivity} data-testid="choose-teacher-activity">
+            <button
+              type="button"
+              className="btn"
+              disabled={saving || talk.thinking}
+              onClick={() => void chooseActivity()}
+              data-testid="choose-teacher-activity"
+            >
               Choose an activity
             </button>
           )}
-          <TalkBar kit={props.talk} teacherName={TEACHERS[teacher].name} busy={talk.thinking} onSay={(t, via) => void tell(t, via)} />
+          {activityError && <p role="alert">I couldn’t save your note for a grown-up. Try choosing an activity again.</p>}
+          <TalkBar kit={props.talk} teacherName={TEACHERS[teacher].name} busy={saving || talk.thinking} onSay={(t, via) => void tell(t, via)} />
         </>
       )}
       {phase === 'play' && problem && (
