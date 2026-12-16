@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { moonRocksLesson } from '../../src/domain/lessons/moonRocks';
 import { localTeacherReply, type TeacherChatRequest, type TeacherConversationPrivacy } from '../../src/domain/teachers/chat';
 import { HttpTeacherChat } from '../../src/domain/teachers/chatRemote';
+import { personalize, teacherOpening } from '../../src/domain/teachers/teachers';
 import { usageJournal } from '../../src/domain/usage';
 import type { TranscriptLine } from '../../src/domain/types';
 import { useTeacherTalk, type TalkKit } from '../../src/ui/child/Talk';
@@ -100,6 +102,27 @@ test('ordinary AI validates replies, limits outbound history, and records only a
   assert.equal((await invalid.respond(req('I like stars'))).source, 'local');
   assert.equal(attempts(), 2);
   assert.doesNotMatch(JSON.stringify(usageJournal.snapshot()), /Synthetic|Story|stars/);
+});
+
+test('Digit’s authored Moon Rocks opening permits ordinary chat without weakening concern recognition', async () => {
+  const childName = 'Synthetic';
+  const opening = teacherOpening('digit', { childName, firstMeeting: true, visitsToday: 0, booksCompleted: 0 }, 1)
+    .concat(moonRocksLesson.intro.map((line) => personalize(line, childName)))
+    .join(' ');
+  const history = [{ speaker: 'teacher' as const, text: opening }];
+  const privacy: TeacherConversationPrivacy = { localOnly: false };
+  let remote = 0;
+  const chat = new HttpTeacherChat('/api', async () => {
+    remote++;
+    return Response.json(aiReply);
+  });
+  assert.equal((await chat.respond(req('I like rockets', { teacherId: 'digit', history, privacy }))).source, 'ai');
+  assert.equal(privacy.localOnly, false);
+  const concern = await chat.respond(req('help me', { teacherId: 'digit', history, privacy }));
+  assert.equal(concern.intent, 'safety');
+  assert.match(concern.parentNote ?? '', /help me/);
+  assert.equal(privacy.localOnly, true);
+  assert.equal(remote, 1);
 });
 
 test('hook keeps notes and boundary across reset, truncation, replacement and retained-context reopen', async () => {
