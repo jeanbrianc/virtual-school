@@ -57,3 +57,52 @@ test('full motion ceremony settles a gold star, and camera can be reset', async 
     path: testInfo.outputPath('star-jar-animated.png'),
   });
 });
+
+test('grown-ups customize rewards and award new reasons; edits and history persist', async ({ page }, testInfo) => {
+  await page.goto('/#/jar/child_izzy');
+  await expect(page.locator('.jar-balance')).toContainText('0');
+  await expect(page.getByRole('button', { name: 'Manage prizes', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Grown-ups', exact: true }).click();
+  for (const digit of '1234') await page.getByTestId('pin-' + digit).click();
+  await page.getByRole('button', { name: 'Manage prizes', exact: true }).click();
+  await page.getByLabel('Prize name').fill('Play at the park');
+  await page.getByLabel('Stars needed').fill('3');
+  await page.getByRole('button', { name: 'Prize icon 🌳', exact: true }).click();
+  await page.getByRole('button', { name: 'Add prize', exact: true }).click();
+  await expect(page.getByRole('progressbar', { name: 'Play at the park' })).toHaveAttribute('aria-valuemax', '3');
+  await page.getByRole('button', { name: 'Edit Play at the park' }).click();
+  await page.getByLabel('Stars needed').fill('2');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('progressbar', { name: 'Play at the park' })).toHaveAttribute('aria-valuemax', '2');
+  await page.screenshot({ path: testInfo.outputPath('star-jar-custom-prizes.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Done managing prizes' }).click();
+  await page.getByRole('button', { name: 'Cleaning up toys' }).click();
+  await page.getByRole('button', { name: 'Add a golden star' }).click();
+  await expect(page.locator('.jar-balance')).toContainText('1');
+  await page.getByRole('button', { name: 'Kind to her sister' }).click();
+  await page.getByRole('button', { name: 'Add a golden star' }).click();
+  await expect(page.locator('.jar-balance')).toContainText('2');
+  await expect(page.getByRole('button', { name: 'Using the potty' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Helping at mealtime' })).toBeVisible();
+  await page
+    .getByRole('article')
+    .filter({ has: page.getByRole('heading', { name: 'Play at the park' }) })
+    .getByRole('button', { name: 'Redeem' })
+    .click();
+  await page.getByRole('button', { name: 'Yes, redeem 2 stars' }).click();
+  await expect(page.locator('.jar-balance')).toContainText('0');
+  await page.reload();
+  await expect(page.getByRole('progressbar', { name: 'Play at the park' })).toHaveAttribute('aria-valuemax', '2');
+  await page.getByRole('button', { name: 'Grown-ups', exact: true }).click();
+  for (const digit of '1234') await page.getByTestId('pin-' + digit).click();
+  await page.getByRole('button', { name: 'Manage prizes', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit Play at the park' }).click();
+  await page.getByRole('button', { name: 'Remove from shop' }).click();
+  await page.getByRole('button', { name: 'Confirm removal' }).click();
+  await expect(page.getByRole('progressbar', { name: 'Play at the park' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'View star history' }).click();
+  await expect(page.locator('.jar-history')).toContainText('Play at the park');
+  await expect(page.locator('.jar-history')).toContainText('Cleaning up toys');
+  await expect(page.locator('.jar-history')).toContainText('Kind to her sister');
+  await expect(page.locator('.jar-total')).toContainText('2');
+});

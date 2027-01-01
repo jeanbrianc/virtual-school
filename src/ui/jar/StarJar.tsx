@@ -1,13 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { useHousehold, useLiveQuery, useServices } from '../../app/services';
 import { navigate } from '../../app/router';
-import { JAR_REWARDS, jarState, validJarEvent, type JarEvent } from '../../domain/jar/ledger';
+import {
+  AWARD_REASONS,
+  MAX_REWARD_COST,
+  MAX_REWARD_LABEL,
+  REWARD_ICONS,
+  jarState,
+  validJarEvent,
+  validReward,
+  type JarEvent,
+  type JarReward,
+} from '../../domain/jar/ledger';
 import { StarJarScene } from '../../engine/world/starJar';
 import { ParentGate } from '../child/Overlays';
 import { Icon } from '../shared/Icon';
 import './jar.css';
 
-const reasons = ['Kindness', 'Listening', 'Helping', 'Trying hard', 'Sharing'];
+type RewardDraft = { id: string | null; label: string; cost: string; icon: string };
+const emptyDraft = (): RewardDraft => ({ id: null, label: '', cost: '5', icon: '🎁' });
 
 export function StarJar({ childId }: { childId: string }) {
   const { ctx, db, audio, persistent } = useServices();
@@ -17,6 +28,7 @@ export function StarJar({ childId }: { childId: string }) {
   const events = useLiveQuery(() => table.where('childId', childId), [childId], ['jarEvents']);
   const state = jarState(events ?? []);
   const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<HTMLElement>(null);
   const scene = useRef<StarJarScene | null>(null);
   const [fallback, setFallback] = useState(false);
   const [grownups, setGrownups] = useState(false);
@@ -25,7 +37,11 @@ export function StarJar({ childId }: { childId: string }) {
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const [message, setMessage] = useState('');
-  const [confirm, setConfirm] = useState<(typeof JAR_REWARDS)[number] | null>(null);
+  const [confirm, setConfirm] = useState<JarReward | null>(null);
+  const [manage, setManage] = useState(false);
+  const [draft, setDraft] = useState<RewardDraft>(emptyDraft);
+  const [removePending, setRemovePending] = useState(false);
+  const [shopMessage, setShopMessage] = useState('');
   const [showHistory, setShowHistory] = useState(false);
 
   useEffect(() => {
@@ -46,16 +62,26 @@ export function StarJar({ childId }: { childId: string }) {
     scene.current?.syncCount(state.balance);
   }, [state.balance, child?.id]);
 
-  async function record(kind: JarEvent['kind'], label: string, cost?: number, target?: string) {
-    if (!grownups || writing.current || !child || !events) return;
+  async function record(change: Omit<JarEvent, 'id' | 'childId' | 'at'>): Promise<boolean> {
+    if (!grownups || writing.current || !child || !events) return false;
+    const { kind, label, cost, target, rewardId } = change;
+    const configuration = kind === 'reward-set' || kind === 'reward-retire';
     writing.current = true;
     setBusy(true);
     setMessage('');
+    setShopMessage('');
     audio.unlock();
     try {
       const current = (await table.where('childId', childId)).filter(validJarEvent);
       const before = jarState(current);
-      if (kind === 'redeem' && before.balance < (cost ?? Infinity)) throw new Error('Not quite enough stars yet.');
+      if (kind === 'redeem') {
+        const currentReward = before.rewards.find((r) => r.id === rewardId);
+        if (!currentReward || currentReward.label !== label || currentReward.cost !== cost) {
+          setConfirm(null);
+          throw new Error('That reward just changed. Please choose it again.');
+        }
+        if (before.balance < currentReward.cost) throw new Error('Not quite enough stars yet.');
+      }
       if (kind === 'undo' && before.undoable?.id !== target) throw new Error('Only the most recent award can be undone.');
       const at = new Date(
         Math.max(
@@ -72,11 +98,9 @@ export function StarJar({ childId }: { childId: string }) {
         id: ctx.ids('jar'),
         childId,
         at,
-        kind,
-        label,
-        ...(cost === undefined ? {} : { cost }),
-        ...(target ? { target } : {}),
+        ...change,
       };
+      if (!validJarEvent(event)) throw new Error('Check the prize name, star cost, and icon.');
       await table.put(event);
       if (kind === 'award') {
         setReason('');
@@ -92,14 +116,40 @@ export function StarJar({ childId }: { childId: string }) {
         setMessage(`You earned it! ${label} is yours.`);
         audio.play('unlock');
         setConfirm(null);
-      } else setMessage('Accidental award corrected.');
+      } else if (kind === 'undo') setMessage('Accidental award corrected.');
+      else setShopMessage(kind === 'reward-set' ? 'Prize saved!' : 'Prize removed from the shop.');
+      return true;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not save. Please try again.');
+      const detail = error instanceof Error ? error.message : 'Could not save. Please try again.';
+      if (configuration) setShopMessage(detail);
+      else setMessage(detail);
+      return false;
     } finally {
       writing.current = false;
       setBusy(false);
     }
   }
+  async function saveReward() {
+    const cost = Number(draft.cost);
+    const label = draft.label.trim();
+    if (!validReward(label, cost, draft.icon)) {
+      setShopMessage(`Enter a prize name and a whole-number cost from 1 to ${MAX_REWARD_COST}.`);
+      return;
+    }
+    const saved = await record({ kind: 'reward-set', rewardId: draft.id ?? ctx.ids('prize'), label, cost, icon: draft.icon });
+    if (saved) {
+      setDraft(emptyDraft());
+      setRemovePending(false);
+    }
+  }
+
+  function editReward(reward: JarReward) {
+    setDraft({ id: reward.id, label: reward.label, cost: String(reward.cost), icon: reward.icon });
+    setRemovePending(false);
+    setShopMessage('');
+    editor.current?.scrollIntoView({ block: 'start' });
+  }
+
   if (child === null)
     return (
       <main className="jar-page">
@@ -122,6 +172,9 @@ export function StarJar({ childId }: { childId: string }) {
             if (grownups) {
               setGrownups(false);
               setConfirm(null);
+              setManage(false);
+              setDraft(emptyDraft());
+              setRemovePending(false);
             } else setGate(true);
           }}
         >
@@ -161,17 +214,21 @@ export function StarJar({ childId }: { childId: string }) {
           {grownups ? (
             <div className="jar-award">
               <div className="jar-reasons" aria-label="Optional reason">
-                {reasons.map((r) => (
+                {AWARD_REASONS.map((r) => (
                   <button key={r} aria-pressed={reason === r} onClick={() => setReason(reason === r ? '' : r)}>
                     {r}
                   </button>
                 ))}
               </div>
-              <button className="jar-add" disabled={busy || !events} onClick={() => void record('award', reason || 'A lovely moment')}>
+              <button className="jar-add" disabled={busy || !events} onClick={() => void record({ kind: 'award', label: reason || 'A lovely moment' })}>
                 <Icon name="star" /> Add a golden star
               </button>
               {state.undoable && (
-                <button className="jar-undo" disabled={busy} onClick={() => void record('undo', 'Accidental award', undefined, state.undoable!.id)}>
+                <button
+                  className="jar-undo"
+                  disabled={busy}
+                  onClick={() => void record({ kind: 'undo', label: 'Accidental award', target: state.undoable!.id })}
+                >
                   Undo last award
                 </button>
               )}
@@ -191,8 +248,124 @@ export function StarJar({ childId }: { childId: string }) {
             <span className="jar-eyebrow">Good things to look forward to</span>
             <h2>The reward shop</h2>
             <p>Save your stars for something special.</p>
+            {grownups && (
+              <button
+                className="jar-manage"
+                type="button"
+                aria-expanded={manage}
+                onClick={() => {
+                  setManage(!manage);
+                  setDraft(emptyDraft());
+                  setRemovePending(false);
+                  setShopMessage('');
+                }}
+              >
+                <Icon name="settings" /> {manage ? 'Done managing prizes' : 'Manage prizes'}
+              </button>
+            )}
           </div>
-          {JAR_REWARDS.map((reward) => {
+          {grownups && manage && (
+            <section ref={editor} className="jar-editor" aria-label="Manage prizes">
+              <h3>{draft.id ? 'Edit prize' : 'Add a prize'}</h3>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void saveReward();
+                }}
+              >
+                <label htmlFor="jar-prize-name">Prize name</label>
+                <input
+                  id="jar-prize-name"
+                  value={draft.label}
+                  onChange={(event) => setDraft({ ...draft, label: event.target.value })}
+                  placeholder="e.g. A trip to the library"
+                  maxLength={MAX_REWARD_LABEL}
+                  required
+                  disabled={busy}
+                />
+                <label htmlFor="jar-prize-cost">Stars needed</label>
+                <input
+                  id="jar-prize-cost"
+                  type="number"
+                  min={1}
+                  max={MAX_REWARD_COST}
+                  step={1}
+                  inputMode="numeric"
+                  value={draft.cost}
+                  onChange={(event) => setDraft({ ...draft, cost: event.target.value })}
+                  required
+                  disabled={busy}
+                />
+                <fieldset className="jar-icon-picker">
+                  <legend>Choose an icon</legend>
+                  {REWARD_ICONS.map((icon) => (
+                    <button
+                      type="button"
+                      key={icon}
+                      aria-label={`Prize icon ${icon}`}
+                      aria-pressed={draft.icon === icon}
+                      disabled={busy}
+                      onClick={() => setDraft({ ...draft, icon })}
+                    >
+                      {icon}
+                    </button>
+                  ))}
+                </fieldset>
+                <div className="jar-editor-actions">
+                  <button type="submit" className="jar-save" disabled={busy || !events}>
+                    {draft.id ? 'Save changes' : 'Add prize'}
+                  </button>
+                  {draft.id && (
+                    <button
+                      type="button"
+                      className="jar-link"
+                      disabled={busy}
+                      onClick={() => {
+                        setDraft(emptyDraft());
+                        setRemovePending(false);
+                      }}
+                    >
+                      Cancel edit
+                    </button>
+                  )}
+                </div>
+                {draft.id && (
+                  <div className="jar-remove">
+                    {removePending ? (
+                      <>
+                        <p>Remove this prize from the shop? Previously spent stars and history stay unchanged.</p>
+                        <button
+                          type="button"
+                          className="jar-remove-button"
+                          disabled={busy}
+                          onClick={async () => {
+                            if (await record({ kind: 'reward-retire', rewardId: draft.id!, label: draft.label })) {
+                              setDraft(emptyDraft());
+                              setRemovePending(false);
+                            }
+                          }}
+                        >
+                          Confirm removal
+                        </button>
+                        <button type="button" className="jar-link" disabled={busy} onClick={() => setRemovePending(false)}>
+                          Keep prize
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="jar-link" disabled={busy} onClick={() => setRemovePending(true)}>
+                        Remove from shop
+                      </button>
+                    )}
+                  </div>
+                )}
+              </form>
+              <p className="jar-editor-status" role="status">
+                {shopMessage}
+              </p>
+            </section>
+          )}
+          {state.rewards.length === 0 && <p className="jar-empty">No prizes in the shop yet. Grown-ups can add something special.</p>}
+          {state.rewards.map((reward) => {
             const ready = state.balance >= reward.cost;
             return (
               <article className="jar-reward" key={reward.id}>
@@ -224,14 +397,21 @@ export function StarJar({ childId }: { childId: string }) {
                       <button
                         disabled={busy}
                         onClick={() => {
-                          if (grownups) setConfirm(reward);
-                          else setGate(true);
+                          if (grownups) {
+                            setMessage('');
+                            setConfirm(reward);
+                          } else setGate(true);
                         }}
                       >
                         Redeem
                       </button>
                     )}
                   </div>
+                  {grownups && manage && (
+                    <button className="jar-edit" type="button" disabled={busy} aria-label={`Edit ${reward.label}`} onClick={() => editReward(reward)}>
+                      <Icon name="pencil" /> Edit prize
+                    </button>
+                  )}
                 </div>
               </article>
             );
@@ -267,7 +447,7 @@ export function StarJar({ childId }: { childId: string }) {
       </div>
       {gate && household && (
         <ParentGate
-          prompt="Enter the family PIN to award and redeem stars."
+          prompt="Enter the family PIN to award stars and manage prizes."
           pin={household.settings.parentPin}
           showHint={household.settings.demoTools}
           onPass={() => {
@@ -283,7 +463,12 @@ export function StarJar({ childId }: { childId: string }) {
             <div className="jar-confirm-art">{confirm.icon}</div>
             <h2>{confirm.label}</h2>
             <p>Spend {confirm.cost} stars on this special reward?</p>
-            <button className="jar-add" disabled={busy} onClick={() => void record('redeem', confirm.label, confirm.cost)}>
+            {message && <p role="status">{message}</p>}
+            <button
+              className="jar-add"
+              disabled={busy}
+              onClick={() => void record({ kind: 'redeem', label: confirm.label, cost: confirm.cost, rewardId: confirm.id })}
+            >
               Yes, redeem {confirm.cost} stars
             </button>
             <button className="jar-link" disabled={busy} onClick={() => setConfirm(null)}>
