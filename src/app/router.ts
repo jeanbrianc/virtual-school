@@ -4,18 +4,21 @@ import { useSyncExternalStore } from 'react';
  * Minimal hash router. Routes:
  *   #/                          home (profile picker)
  *   #/school/:childId           child mode (3D school)
+ *   #/jar/:childId              personal star jar
  *   #/museum/:childId           family showcase
  *   #/parent/:section?          parent studio
  */
 export type Route =
   | { name: 'home' }
   | { name: 'school'; childId: string }
+  | { name: 'jar'; childId: string }
   | { name: 'museum'; childId: string; tour: boolean }
   | { name: 'parent'; section: string; param?: string };
 
 export function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, '').replace(/^\/+/, '');
   const [head, a, b] = path.split('/').map((p) => decodeURIComponent(p));
+  if (head === 'jar' && a) return { name: 'jar', childId: a };
   if (head === 'school' && a) return { name: 'school', childId: a };
   if (head === 'museum' && a) return { name: 'museum', childId: a, tour: b === 'tour' };
   if (head === 'parent') return { name: 'parent', section: a || 'today', ...(b ? { param: b } : {}) };
@@ -24,6 +27,8 @@ export function parseHash(hash: string): Route {
 
 export function routeToHash(route: Route): string {
   switch (route.name) {
+    case 'jar':
+      return `#/jar/${encodeURIComponent(route.childId)}`;
     case 'school':
       return `#/school/${encodeURIComponent(route.childId)}`;
     case 'museum':

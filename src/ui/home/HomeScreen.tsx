@@ -78,6 +78,11 @@ export function HomeScreen() {
           ))}
         </div>
         <div className="home-actions">
+          {active.map(({ child }) => (
+            <button type="button" key={child.id} className="btn home-btn" onClick={() => navigate({ name: 'jar', childId: child.id })}>
+              <Icon name="star" /> {child.name}’s Star Jar
+            </button>
+          ))}
           {active[0] && (
             <button type="button" className="btn home-btn" onClick={() => navigate({ name: 'museum', childId: active[0]!.child.id, tour: false })}>
               <Icon name="museum" /> Learning Museum

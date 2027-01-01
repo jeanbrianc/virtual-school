@@ -67,8 +67,35 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+  star-jar-browser:
+    # The test uses a fresh synthetic browser profile, never the real family account.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, phone]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Test star jar on desktop and phone
+        run: npm run test:e2e -- tests/e2e/star-jar.spec.ts --project=${{ matrix.project }}
+      - name: Save synthetic jar screenshots
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: star-jar-browser-${{ matrix.project }}-${{ github.sha }}
+          path: test-results/**/star-jar-*.png
+          retention-days: 7
+          if-no-files-found: error
+
   deploy:
-    needs: [check, reading-nook-browser]
+    needs: [check, reading-nook-browser, star-jar-browser]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:

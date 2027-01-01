@@ -124,7 +124,19 @@ export class IndexedDbDatabase implements Database {
   }
 }
 
-/** Data migrations between schema versions go here (none needed yet). */
-function migrate(oldVersion: number, newVersion: number, _tx: IDBTransaction): void {
+/** Data migrations between schema versions. */
+function migrate(oldVersion: number, newVersion: number, tx: IDBTransaction): void {
   if (oldVersion === 0 || oldVersion === newVersion) return;
+  // A v2 device could have advanced its sync cursor past jar events it did
+  // not recognize. Re-pull shared records once when the new table arrives.
+  if (oldVersion < 3 && newVersion >= 3) {
+    const meta = tx.objectStore('meta');
+    const request = meta.get('sync:state');
+    request.onsuccess = () => {
+      const record = request.result;
+      if (record?.value && typeof record.value === 'object') {
+        meta.put({ ...record, value: { ...record.value, cursor: null } });
+      }
+    };
+  }
 }
