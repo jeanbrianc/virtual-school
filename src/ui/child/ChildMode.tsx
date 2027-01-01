@@ -977,6 +977,12 @@ export function ChildMode({ childId }: { childId: string }) {
                 <Icon name={muted ? 'mute' : 'sound'} size={26} />
                 <span>{muted ? 'Sound off' : 'Sound'}</span>
               </button>
+              {!preview && (
+                <button type="button" className="hud-btn" onClick={() => navigate({ name: 'jar', childId })} aria-label="My star jar">
+                  <Icon name="star" size={26} />
+                  <span>Star Jar</span>
+                </button>
+              )}
               <button type="button" className="hud-btn" onClick={() => setOverlay({ kind: 'treasures' })} aria-label="My treasures">
                 <Icon name="backpack" size={26} />
                 <span>Treasures</span>

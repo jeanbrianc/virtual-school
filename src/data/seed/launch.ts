@@ -40,6 +40,7 @@ export const AUTHORED_TABLES: TableName[] = [
   'teacherInteractions',
   'portfolio',
   'media',
+  'jarEvents',
 ];
 
 export type LaunchResult = 'seeded-fresh' | 'upgraded-to-fresh' | 'existing';

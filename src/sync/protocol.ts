@@ -8,6 +8,7 @@
  *   POST /v1/sync/media/:id  { data (base64), type } → { ok }       (photo bytes)
  *   GET  /v1/sync/media/:id  → the photo
  */
+import { validJarEvent } from '../domain/jar/ledger';
 import { isSyncedTable } from '../data/schema';
 import { MOD_PATTERN, type RecordChange } from '../data/storage/syncing';
 
@@ -74,6 +75,7 @@ export function validChange(raw: unknown): RecordChange | null {
   if (typeof c.data !== 'object' || c.data === null || Array.isArray(c.data)) return null;
   const data = c.data as Record<string, unknown>;
   if (data.id !== c.id) return null;
+  if (c.table === 'jarEvents' && !validJarEvent(data)) return null;
   if (JSON.stringify(data).length > MAX_RECORD_CHARS) return null;
   return { table: c.table, id: c.id, mod: c.mod, data };
 }

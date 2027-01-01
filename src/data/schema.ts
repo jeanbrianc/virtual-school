@@ -6,7 +6,7 @@
 import type { TableSpec } from './storage/types';
 
 export const DB_NAME = 'izzys-classroom';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const child = { name: 'childId', keyPath: 'childId' };
 
@@ -26,6 +26,7 @@ export const TABLES: TableSpec[] = [
   { name: 'portfolio', keyPath: 'id', indexes: [child] },
   { name: 'media', keyPath: 'id', indexes: [{ name: 'householdId', keyPath: 'householdId' }, child] },
   { name: 'reports', keyPath: 'id', indexes: [child] },
+  { name: 'jarEvents', keyPath: 'id', indexes: [child] },
   { name: 'meta', keyPath: 'key', indexes: [] },
   // v2: local changes waiting to be sent to the family's sync (see storage/syncing.ts).
   { name: 'syncOutbox', keyPath: 'key', indexes: [] },
@@ -47,6 +48,7 @@ export type TableName =
   | 'portfolio'
   | 'media'
   | 'reports'
+  | 'jarEvents'
   | 'meta'
   | 'syncOutbox';
 
@@ -62,6 +64,7 @@ export const CHILD_SCOPED_TABLES: TableName[] = [
   'rewardUnlocks',
   'portfolio',
   'reports',
+  'jarEvents',
 ];
 
 /**
@@ -84,6 +87,7 @@ export const SYNCED_TABLES = [
   'portfolio',
   'media',
   'reports',
+  'jarEvents',
 ] as const satisfies readonly TableName[];
 
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
